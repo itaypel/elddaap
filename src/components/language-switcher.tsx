@@ -1,18 +1,16 @@
 "use client";
 
-import { useId, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useId, useState } from "react";
 import { Check, Globe } from "lucide-react";
 import { type Locale, locales, localeNames, localeShort } from "@/lib/i18n/config";
-import { saveLocale, useLocale, useT } from "@/lib/i18n/client";
+import { switchLocale, useLocale, useT } from "@/lib/i18n/client";
 import { cx } from "./ui";
 
 function useSwitch() {
-  const router = useRouter();
-  const [pending, start] = useTransition();
+  const [pending, setPending] = useState(false);
   const change = (l: Locale) => {
-    saveLocale(l);
-    start(() => router.refresh());
+    setPending(true);
+    switchLocale(l);
   };
   return { change, pending };
 }

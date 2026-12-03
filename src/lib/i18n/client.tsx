@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import { LOCALE_COOKIE, type Locale, defaultLocale, dirOf } from "./config";
+import { LOCALE_COOKIE, type Locale, defaultLocale } from "./config";
 import { getTranslator } from "./translate";
 
 const LocaleContext = createContext<Locale>(defaultLocale);
@@ -13,9 +13,11 @@ export function I18nProvider({ locale, children }: { locale: Locale; children: R
 export const useLocale = () => useContext(LocaleContext);
 export const useT = () => getTranslator(useContext(LocaleContext));
 
-/** Saves the choice for a year and flips the document direction right away; the caller refreshes. */
-export function saveLocale(locale: Locale) {
+/**
+ * Saves the choice for a year and reloads, so text and direction always change together.
+ * (A soft router refresh could leave the page flipped but untranslated while it waited on the server.)
+ */
+export function switchLocale(locale: Locale) {
   document.cookie = `${LOCALE_COOKIE}=${locale}; path=/; max-age=31536000; samesite=lax`;
-  document.documentElement.lang = locale;
-  document.documentElement.dir = dirOf(locale);
+  window.location.reload();
 }
