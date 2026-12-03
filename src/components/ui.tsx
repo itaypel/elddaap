@@ -5,6 +5,7 @@ import { clsx } from "clsx";
 import { Star, Check } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { statusSteps, type Tone } from "@/lib/data";
+import { useT } from "@/lib/i18n/client";
 
 export const cx = clsx;
 
@@ -262,18 +263,20 @@ export function Tabs<T extends string>({
 /* ------------------------------------------------------------------- Stars */
 
 export function Rating({ value, count, className }: { value: number; count?: number; className?: string }) {
-  if (!value) return <span className={cx("text-sm text-muted", className)}>חדש בפלטפורמה</span>;
+  const t = useT();
+  if (!value) return <span className={cx("text-sm text-muted", className)}>{t("חדש בפלטפורמה")}</span>;
   return (
     <span className={cx("inline-flex items-center gap-1 text-sm", className)}>
       <Star aria-hidden className="size-4 fill-star text-star" />
       <span className="font-bold tabular">{value.toFixed(1)}</span>
-      {count !== undefined && <span className="text-muted">({count} ביקורות מאומתות)</span>}
-      <span className="sr-only">דירוג {value.toFixed(1)} מתוך 5</span>
+      {count !== undefined && <span className="text-muted">({t("{n} ביקורות מאומתות", { n: count })})</span>}
+      <span className="sr-only">{t("דירוג {v} מתוך 5", { v: value.toFixed(1) })}</span>
     </span>
   );
 }
 
 export function StarInput({ value, onChange, label }: { value: number; onChange: (v: number) => void; label: string }) {
+  const t = useT();
   return (
     <div role="radiogroup" aria-label={label} className="flex items-center gap-0.5" dir="ltr">
       {[1, 2, 3, 4, 5].map((n) => (
@@ -282,7 +285,7 @@ export function StarInput({ value, onChange, label }: { value: number; onChange:
           type="button"
           role="radio"
           aria-checked={value === n}
-          aria-label={`${n} כוכבים`}
+          aria-label={t("{n} כוכבים", { n })}
           onClick={() => onChange(n)}
           className="grid size-11 place-items-center rounded-lg hover:bg-sunken"
         >
@@ -312,10 +315,11 @@ export function ScoreBar({ label, value }: { label: string; value: number }) {
    customer, operator and admin sides. */
 
 export function StatusTrack({ step, cancelled, className, compact }: { step: number; cancelled?: boolean; className?: string; compact?: boolean }) {
-  const currentLabel = cancelled ? "בוטלה" : statusSteps[Math.min(step, 4)];
+  const t = useT();
+  const currentLabel = t(cancelled ? "בוטלה" : statusSteps[Math.min(step, 4)]);
   return (
     <div className={className}>
-      <ol className="grid grid-cols-5 gap-1.5" aria-label={`סטטוס ההזמנה: ${currentLabel}`}>
+      <ol className="grid grid-cols-5 gap-1.5" aria-label={t("סטטוס ההזמנה: {s}", { s: currentLabel })}>
         {statusSteps.map((label, i) => {
           const done = !cancelled && (i < step || step >= 5);
           const current = !cancelled && i === step && step < 5;
@@ -328,7 +332,7 @@ export function StatusTrack({ step, cancelled, className, compact }: { step: num
                 )}
               />
               {!compact && (
-                <span className={cx("text-[12px] leading-tight sm:text-[13px]", current ? "font-bold text-ink" : done ? "text-ink" : "text-subtle")}>{label}</span>
+                <span className={cx("text-[12px] leading-tight sm:text-[13px]", current ? "font-bold text-ink" : done ? "text-ink" : "text-subtle")}>{t(label)}</span>
               )}
             </li>
           );
@@ -366,7 +370,8 @@ export function Stat({ label, value, sub, highlight, subTone, href }: { label: s
 
 /** Marks a section that still runs on illustrative rows rather than real tables. */
 export function SampleBadge() {
-  return <Badge className="ms-2 align-middle">נתוני דוגמה</Badge>;
+  const t = useT();
+  return <Badge className="ms-2 align-middle">{t("נתוני דוגמה")}</Badge>;
 }
 
 export function PageTitle({ title, sub, action, className }: { title: ReactNode; sub?: ReactNode; action?: ReactNode; className?: string }) {

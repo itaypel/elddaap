@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
+import { getT } from "@/lib/i18n/server";
 import { requireOperator, getOperatorBookings, getOperatorPrivate, getSettings } from "@/lib/db";
 import { IncomeView } from "./income-view";
 
-export const metadata: Metadata = { title: "הכנסות" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("הכנסות") };
+}
 
 export default async function IncomePage() {
   const op = await requireOperator();

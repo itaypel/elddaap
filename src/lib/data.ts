@@ -118,8 +118,11 @@ export type Operator = {
   ageMin: number;
   ageMax: number;
   regions: string[];
+  /** The operator's own wording of their regions, in Hebrew; other languages build it from `regions`. */
   regionLabel: string;
+  /** The operator's own wording of the activity length, in Hebrew; other languages use `minDuration`. */
   durationLabel: string;
+  minDuration: number;
   includes: string;
   locations: LocationType[];
   sponsored?: boolean;
@@ -215,6 +218,7 @@ export type Booking = {
 export type Settings = { commission: number; deposit: number; replyHours: number; payHours: number; payoutDay: number; proPrice: number; blockOverlaps: boolean };
 export const defaultSettings: Settings = { commission: 0.1, deposit: 0.3, replyHours: 24, payHours: 48, payoutDay: 10, proPrice: 99, blockOverlaps: true };
 
+/** `at` is the ISO time it was created; shown relative ("2 hours ago") by t.ago. */
 export type Notice = { id: string; audience: "customer" | "operator"; text: string; href?: string | null; read: boolean; at: string };
 
 export type Profile = {
@@ -230,27 +234,12 @@ export type Profile = {
 
 /* ----------------------------------------------------------- Formatting */
 
-/** Attaches a Hebrew prefix letter (ל, מ, ו, ב) to a name, adding a maqaf before Latin text: ל־Water Battle. */
-export const pre = (prefix: string, name: string) => `${prefix}${/^[A-Za-z0-9"']/.test(name) ? "־" : ""}${name}`;
-
-const nis = new Intl.NumberFormat("he-IL", { maximumFractionDigits: 0 });
-export const money = (n: number) => `${nis.format(n)} ₪`;
-
-const weekdays = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
 export const parseDate = (iso: string) => {
   const [y, m, d] = iso.split("-").map(Number);
   return new Date(y, m - 1, d);
 };
-export const weekday = (iso: string) => weekdays[parseDate(iso).getDay()];
-export const shortDate = (iso: string) => {
-  const d = parseDate(iso);
-  return `${d.getDate()}.${d.getMonth() + 1}`;
-};
-export const fullDate = (iso: string) => {
-  const d = parseDate(iso);
-  return `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}`;
-};
-export const dayLabel = (iso: string) => `${weekday(iso)}, ${fullDate(iso)}`;
+
+/* Money, dates and durations are formatted in the reader's language by the translator (lib/i18n). */
 
 export const addMinutes = (time: string, minutes: number) => {
   const [h, m] = time.split(":").map(Number);
@@ -261,15 +250,6 @@ export const addMinutes = (time: string, minutes: number) => {
 export const toMinutes = (time: string) => {
   const [h, m] = time.split(":").map(Number);
   return h * 60 + m;
-};
-
-export const durationText = (min: number) => {
-  if (min < 60) return `${min} דקות`;
-  if (min === 60) return "שעה";
-  if (min === 90) return "90 דקות";
-  if (min === 120) return "שעתיים";
-  if (min % 60 === 0) return `${min / 60} שעות`;
-  return `${min} דקות`;
 };
 
 export const bookingTotal = (b: Pick<Booking, "total">) => b.total;

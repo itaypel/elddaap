@@ -5,14 +5,18 @@ import type { CancellationPolicy, LocationType, Package, Settings } from "@/lib/
 import { getUser } from "@/lib/db";
 import { MAX_PHOTOS, photoPath } from "@/lib/photos";
 import { supabaseServer } from "@/lib/supabase/server";
+import { getT } from "@/lib/i18n/server";
+
+/** Error sentences go back in the caller's language. */
+const tr = async (key: string, vars?: Record<string, string | number>) => (await getT())(key, vars);
 
 export type Result<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
 
 /** Turns database exceptions into sentences people can act on. */
-function explain(message: string): string {
+async function explain(message: string): Promise<string> {
   if (message.startsWith("clash")) {
     const id = message.split(":")[1];
-    return id ? `כבר אישרתם את #${id} באותו מועד. אפשר להציע ללקוח מועד אחר.` : "המועד הזה כבר תפוס. בחרו מועד אחר.";
+    return id ? tr("כבר אישרתם את #{id} באותו מועד. אפשר להציע ללקוח מועד אחר.", { id }) : tr("המועד הזה כבר תפוס. בחרו מועד אחר.");
   }
   const map: Record<string, string> = {
     not_authenticated: "צריך להתחבר כדי להמשיך.",
@@ -29,15 +33,15 @@ function explain(message: string): string {
     already_operator: "כבר יש לכם פרופיל מפעיל.",
     invalid_proposal: "המועד שהוצע לא תקין.",
   };
-  for (const [k, v] of Object.entries(map)) if (message.includes(k)) return v;
+  for (const [k, v] of Object.entries(map)) if (message.includes(k)) return tr(v);
   console.error("[actions]", message);
-  return "משהו השתבש. נסו שוב בעוד רגע.";
+  return tr("משהו השתבש. נסו שוב בעוד רגע.");
 }
 
 async function rpc<T = unknown>(fn: string, args: Record<string, unknown>, paths: string[]): Promise<Result<T>> {
   const db = await supabaseServer();
   const { data, error } = await db.rpc(fn, args);
-  if (error) return { ok: false, error: explain(error.message) };
+  if (error) return { ok: false, error: await explain(error.message) };
   paths.forEach((p) => revalidatePath(p));
   return { ok: true, data: data as T };
 }
@@ -86,20 +90,20 @@ export const rateBooking = async (id: number, scores: Record<string, number>, te
 
 export async function toggleSaved(operatorId: string): Promise<Result<boolean>> {
   const user = await getUser();
-  if (!user) return { ok: false, error: "צריך להתחבר כדי לשמור מפעילים." };
+  if (!user) return { ok: false, error: await tr("צריך להתחבר כדי לשמור מפעילים.") };
   const db = await supabaseServer();
   const { data: existing } = await db.from("saved_operators").select("operator_id").eq("user_id", user.id).eq("operator_id", operatorId).maybeSingle();
   const { error } = existing
     ? await db.from("saved_operators").delete().eq("user_id", user.id).eq("operator_id", operatorId)
     : await db.from("saved_operators").insert({ user_id: user.id, operator_id: operatorId });
-  if (error) return { ok: false, error: explain(error.message) };
+  if (error) return { ok: false, error: await explain(error.message) };
   revalidatePath("/bookings");
   return { ok: true, data: !existing };
 }
 
 export async function markAllRead(audience: "customer" | "operator") {
   const user = await getUser();
-  if (!user) return { ok: false, error: "צריך להתחבר." } as Result;
+  if (!user) return { ok: false, error: await tr("צריך להתחבר.") } as Result;
   const db = await supabaseServer();
   await db.from("notifications").update({ read: true }).eq("user_id", user.id).eq("audience", audience).eq("read", false);
   revalidatePath(audience === "customer" ? "/bookings" : "/operator");
@@ -108,26 +112,26 @@ export async function markAllRead(audience: "customer" | "operator") {
 
 export async function updateProfile(p: { fullName?: string; phone?: string; prefs?: Record<string, boolean> }): Promise<Result> {
   const user = await getUser();
-  if (!user) return { ok: false, error: "צריך להתחבר." };
+  if (!user) return { ok: false, error: await tr("צריך להתחבר.") };
   const db = await supabaseServer();
   const patch: Record<string, unknown> = {};
   if (p.fullName !== undefined) patch.full_name = p.fullName.trim();
   if (p.phone !== undefined) patch.phone = p.phone.trim();
   if (p.prefs) patch.prefs = p.prefs;
   const { error } = await db.from("profiles").update(patch).eq("id", user.id);
-  if (error) return { ok: false, error: explain(error.message) };
+  if (error) return { ok: false, error: await explain(error.message) };
   revalidatePath("/bookings");
   return { ok: true };
 }
 
 export async function updateUsername(username: string): Promise<Result> {
   const user = await getUser();
-  if (!user) return { ok: false, error: "צריך להתחבר." };
+  if (!user) return { ok: false, error: await tr("צריך להתחבר.") };
   const u = username.trim().toLowerCase();
-  if (!/^[a-z0-9][a-z0-9._-]{2,29}$/.test(u)) return { ok: false, error: "שם משתמש: 3–30 תווים באנגלית, ספרות, נקודה, מקף או קו תחתון." };
+  if (!/^[a-z0-9][a-z0-9._-]{2,29}$/.test(u)) return { ok: false, error: await tr("שם משתמש: 3–30 תווים באנגלית, ספרות, נקודה, מקף או קו תחתון.") };
   const db = await supabaseServer();
   const { error } = await db.from("profiles").update({ username: u }).eq("id", user.id);
-  if (error) return { ok: false, error: error.code === "23505" ? "שם המשתמש הזה תפוס. בחרו שם אחר." : explain(error.message) };
+  if (error) return { ok: false, error: error.code === "23505" ? await tr("שם המשתמש הזה תפוס. בחרו שם אחר.") : await explain(error.message) };
   revalidatePath("/admin/account");
   return { ok: true };
 }
@@ -141,7 +145,7 @@ export async function submitLead(f: {
     user_id: user?.id ?? null, org_type: f.orgType, org: f.org, contact: f.contact, phone: f.phone, email: f.email,
     event_date: f.date || null, participants: f.kids ? Number(f.kids) : null, categories: f.cats, budget: f.budget || null, notes: f.notes || null,
   });
-  return error ? { ok: false, error: explain(error.message) } : { ok: true };
+  return error ? { ok: false, error: await explain(error.message) } : { ok: true };
 }
 
 /* -------------------------------------------------------------- Operators */
@@ -180,7 +184,7 @@ export async function saveOperatorProfile(input: {
       cancellation: input.cancellation,
     })
     .eq("id", input.operatorId);
-  if (error) return { ok: false, error: explain(error.message) };
+  if (error) return { ok: false, error: await explain(error.message) };
 
   const isUuid = (s: string) => /^[0-9a-f-]{36}$/.test(s);
   for (const [i, p] of input.packages.entries()) {
@@ -189,7 +193,7 @@ export async function saveOperatorProfile(input: {
       price: p.price, includes: p.includes, popular: !!p.popular, active: p.active, extra_kid_price: p.extraKidPrice ?? null, sort: i,
     };
     const { error: e } = isUuid(p.id) ? await db.from("packages").update(row).eq("id", p.id) : await db.from("packages").insert(row);
-    if (e) return { ok: false, error: explain(e.message) };
+    if (e) return { ok: false, error: await explain(e.message) };
   }
   revalidatePath("/operator/profile");
   revalidatePath(`/operators/${input.slug}`);
@@ -199,7 +203,7 @@ export async function saveOperatorProfile(input: {
 /** Logo and gallery, saved as soon as they change in the profile panel. */
 export async function saveOperatorPhotos(operatorId: string, slug: string, logo: string | null, photos: string[]): Promise<Result> {
   const user = await getUser();
-  if (!user) return { ok: false, error: "צריך להתחבר." };
+  if (!user) return { ok: false, error: await tr("צריך להתחבר.") };
   // Only files from the owner's own folder in our bucket.
   const own = (url: string) => {
     const path = photoPath(url);
@@ -210,7 +214,7 @@ export async function saveOperatorPhotos(operatorId: string, slug: string, logo:
     .from("operators")
     .update({ logo_url: logo ? own(logo) : null, photos: photos.map(own).filter(Boolean).slice(0, MAX_PHOTOS) })
     .eq("id", operatorId);
-  if (error) return { ok: false, error: explain(error.message) };
+  if (error) return { ok: false, error: await explain(error.message) };
   revalidatePath("/operator/profile");
   revalidatePath(`/operators/${slug}`);
   return { ok: true };
@@ -219,7 +223,7 @@ export async function saveOperatorPhotos(operatorId: string, slug: string, logo:
 export async function setBlockedDates(operatorId: string, slug: string, dates: string[]): Promise<Result> {
   const db = await supabaseServer();
   const { error } = await db.from("operators").update({ blocked_dates: [...new Set(dates)].sort() }).eq("id", operatorId);
-  if (error) return { ok: false, error: explain(error.message) };
+  if (error) return { ok: false, error: await explain(error.message) };
   revalidatePath("/operator/calendar");
   revalidatePath(`/operators/${slug}`);
   return { ok: true };
@@ -233,7 +237,7 @@ export const setOperatorStatus = async (id: string, status: "active" | "pending"
 export async function setCategoryActive(id: string, active: boolean): Promise<Result> {
   const db = await supabaseServer();
   const { error } = await db.from("categories").update({ active }).eq("id", id);
-  if (error) return { ok: false, error: explain(error.message) };
+  if (error) return { ok: false, error: await explain(error.message) };
   revalidatePath("/admin/settings");
   revalidatePath("/search");
   revalidatePath("/");
@@ -249,7 +253,8 @@ export async function saveSettings(s: Settings): Promise<Result> {
       payout_day: s.payoutDay, pro_price: s.proPrice, block_overlaps: s.blockOverlaps,
     })
     .eq("id", 1);
-  if (error) return { ok: false, error: explain(error.message) };
+  if (error) return { ok: false, error: await explain(error.message) };
   revalidatePath("/admin", "layout");
+  revalidatePath("/info/terms"); // the terms quote commission, deposit and payout figures
   return { ok: true };
 }

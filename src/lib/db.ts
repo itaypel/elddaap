@@ -25,17 +25,12 @@ const toPackage = (r: any): Package => ({
   extraKidPrice: r.extra_kid_price ?? undefined,
 });
 
-const months = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"];
-const whenLabel = (label: string) => {
-  const m = /^(\d{2})\/(\d{4})$/.exec(label);
-  return m ? `${months[Number(m[1]) - 1]} ${m[2]}` : label;
-};
 
 const toReview = (r: any): Review => ({
   id: r.id,
   author: r.author,
   context: r.context,
-  when: whenLabel(r.when_label),
+  when: r.when_label, // "MM/YYYY"; shown in the reader's language by t.monthYear
   score: r.score,
   text: r.text,
   reply: r.reply ?? undefined,
@@ -59,7 +54,8 @@ export const toOperator = (r: any): Operator => {
     ageMax: r.age_max,
     regions: r.regions ?? [],
     regionLabel: r.region_label,
-    durationLabel: r.duration_label || (minDuration ? (minDuration < 60 || minDuration === 90 ? `${minDuration} דקות` : minDuration === 60 ? "שעה" : minDuration === 120 ? "שעתיים" : `${minDuration / 60} שעות`) : ""),
+    durationLabel: r.duration_label ?? "",
+    minDuration,
     includes: r.includes || packages[0]?.includes || "",
     locations: r.locations ?? [],
     sponsored: r.sponsored,
@@ -129,20 +125,7 @@ export const toBooking = (r: any): Booking => ({
   pkg: { name: r.pkg?.name ?? "", durationMin: r.pkg?.duration_min ?? 60 },
 });
 
-const ago = (iso: string) => {
-  const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-  if (mins < 2) return "עכשיו";
-  if (mins < 60) return `לפני ${mins} דקות`;
-  const h = Math.round(mins / 60);
-  if (h < 24) return h === 1 ? "לפני שעה" : `לפני ${h} שעות`;
-  const d = Math.round(h / 24);
-  if (d === 1) return "אתמול";
-  if (d < 7) return `לפני ${d} ימים`;
-  const dt = new Date(iso);
-  return `${dt.getDate()}.${dt.getMonth() + 1}`;
-};
-
-const toNotice = (r: any): Notice => ({ id: r.id, audience: r.audience, text: r.text, href: r.href, read: r.read, at: ago(r.created_at) });
+const toNotice = (r: any): Notice => ({ id: r.id, audience: r.audience, text: r.text, href: r.href, read: r.read, at: r.created_at });
 
 const toProfile = (r: any): Profile => ({
   id: r.id,
@@ -181,12 +164,6 @@ export async function getOperatorPage(slug: string) {
   const db = supabasePublic();
   const { data } = await db.from("operators").select(`${OPERATOR_SELECT}, reviews(*)`).eq("slug", slug).eq("status", "active").maybeSingle();
   return data ? toOperator(data) : null;
-}
-
-export async function getActiveSlugs() {
-  if (!supabaseConfigured) return [];
-  const { data } = await supabasePublic().from("operators").select("slug").eq("status", "active");
-  return (data ?? []).map((r: any) => r.slug as string);
 }
 
 export async function getSettings() {

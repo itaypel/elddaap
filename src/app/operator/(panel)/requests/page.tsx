@@ -1,9 +1,13 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { getT } from "@/lib/i18n/server";
 import { requireOperator, getOperatorBookings, getSettings } from "@/lib/db";
 import { RequestsView } from "./requests-view";
 
-export const metadata: Metadata = { title: "בקשות להזמנה" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("בקשות להזמנה") };
+}
 
 export default async function RequestsPage() {
   const op = await requireOperator();

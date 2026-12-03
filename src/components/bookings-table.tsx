@@ -1,7 +1,8 @@
 "use client";
 
-import { type Booking, money, shortDate, statusMeta } from "@/lib/data";
+import { type Booking, statusMeta } from "@/lib/data";
 import { Badge, cx } from "./ui";
+import { useT } from "@/lib/i18n/client";
 
 type Col = "id" | "customer" | "operator" | "when" | "package" | "amount" | "commission" | "payment" | "status" | "action";
 
@@ -21,16 +22,18 @@ export function BookingsTable({
   caption: string;
   rowAction?: (b: Booking) => React.ReactNode;
 }) {
+  const t = useT();
+  const { money, shortDate } = t;
   const head: Record<Col, string> = {
-    id: "הזמנה",
-    customer: "לקוח",
-    operator: "מפעיל",
-    when: "מועד",
-    package: "חבילה",
-    amount: "סכום",
-    commission: "עמלה",
-    payment: "תשלום",
-    status: "סטטוס",
+    id: t("הזמנה"),
+    customer: t("לקוח"),
+    operator: t("מפעיל"),
+    when: t("מועד"),
+    package: t("חבילה"),
+    amount: t("סכום"),
+    commission: t("עמלה"),
+    payment: t("תשלום"),
+    status: t("סטטוס"),
     action: "",
   };
   return (
@@ -41,7 +44,7 @@ export function BookingsTable({
           <tr className="border-b border-line text-start text-[13px] text-muted">
             {cols.map((c) => (
               <th key={c} scope="col" className="px-3 py-2.5 text-start font-medium first:ps-0">
-                {head[c] || <span className="sr-only">פעולות</span>}
+                {head[c] || <span className="sr-only">{t("פעולות")}</span>}
               </th>
             ))}
           </tr>
@@ -62,8 +65,8 @@ export function BookingsTable({
               package: b.pkg.name,
               amount: <span className="tabular">{money(total)}</span>,
               commission: <span className="text-muted tabular">{money(b.status === "cancelled" || b.status === "declined" ? 0 : Math.round(total * commission))}</span>,
-              payment: <span className="text-muted">{paymentLabel(b)}</span>,
-              status: <Badge tone={meta.tone}>{meta.label}</Badge>,
+              payment: <span className="text-muted">{t(paymentLabel(b))}</span>,
+              status: <Badge tone={meta.tone}>{t(meta.label)}</Badge>,
               action: rowAction?.(b),
             };
             return (
@@ -79,7 +82,7 @@ export function BookingsTable({
           {bookings.length === 0 && (
             <tr>
               <td colSpan={cols.length} className="py-8 text-center text-muted">
-                אין הזמנות שמתאימות לחיפוש
+                {t("אין הזמנות שמתאימות לחיפוש")}
               </td>
             </tr>
           )}

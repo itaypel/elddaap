@@ -8,9 +8,8 @@ import { useStore } from "@/lib/store";
 import { useAction } from "@/components/use-action";
 import { Sheet } from "@/components/sheet";
 import { Badge, Button, ButtonLink, Card, CardHeader, Checkbox, Field, Input, PageTitle, Select, cx } from "@/components/ui";
+import { useT } from "@/lib/i18n/client";
 
-const monthNames = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"];
-const dayHeads = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"];
 const weeklyHours = [
   ["א׳–ה׳", "15:00", "20:00"],
   ["שישי", "09:00", "16:00"],
@@ -19,6 +18,9 @@ const weeklyHours = [
 const iso = (y: number, m: number, d: number) => `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 
 export function CalendarView({ op, bookings }: { op: Operator; bookings: Booking[] }) {
+  const t = useT();
+  const monthNames = Array.from({ length: 12 }, (_, i) => t.month(i));
+  const dayHeads = Array.from({ length: 7 }, (_, i) => t.weekdayShort(i));
   const today = todayIso();
   const [blocked, setBlocked] = useState(op.blockedDates);
   const [run] = useAction();
@@ -54,7 +56,7 @@ export function CalendarView({ op, bookings }: { op: Operator; bookings: Booking
     run(() => setBlockedDates(op.id, op.slug, next), { success: message, tone: "neutral" });
   };
   const toggleBlock = (date: string) =>
-    saveBlocked(isBlocked(date) ? blocked.filter((d) => d !== date) : [...blocked, date], isBlocked(date) ? "התאריך נפתח להזמנות" : "התאריך נחסם להזמנות חדשות");
+    saveBlocked(isBlocked(date) ? blocked.filter((d) => d !== date) : [...blocked, date], t(isBlocked(date) ? "התאריך נפתח להזמנות" : "התאריך נחסם להזמנות חדשות"));
   const shift = (n: number) => setYm(({ y, m }) => ({ y: m + n < 0 ? y - 1 : m + n > 11 ? y + 1 : y, m: (m + n + 12) % 12 }));
   const sel = dayBookings(selected).sort((a, b) => a.time.localeCompare(b.time));
   const [, sm, sd] = selected.split("-").map(Number);
@@ -62,29 +64,29 @@ export function CalendarView({ op, bookings }: { op: Operator; bookings: Booking
   return (
     <>
       <PageTitle
-        title="יומן זמינות"
+        title={t("יומן זמינות")}
         action={
           <div className="flex items-center gap-2">
-            <Button variant="secondary" size="sm" onClick={() => shift(-1)} aria-label="חודש קודם" className="w-11 px-0!">
-              <ChevronRight aria-hidden className="size-5" />
+            <Button variant="secondary" size="sm" onClick={() => shift(-1)} aria-label={t("חודש קודם")} className="w-11 px-0!">
+              <ChevronRight aria-hidden className="size-5 ltr:-scale-x-100" />
             </Button>
             <p className="min-w-32 text-center text-lg font-bold" aria-live="polite">
               {monthNames[ym.m]} {ym.y}
             </p>
-            <Button variant="secondary" size="sm" onClick={() => shift(1)} aria-label="חודש הבא" className="w-11 px-0!">
-              <ChevronLeft aria-hidden className="size-5" />
+            <Button variant="secondary" size="sm" onClick={() => shift(1)} aria-label={t("חודש הבא")} className="w-11 px-0!">
+              <ChevronLeft aria-hidden className="size-5 ltr:-scale-x-100" />
             </Button>
             <Button variant="secondary" size="sm" onClick={() => setRangeOpen(true)}>
-              חסימת תאריכים
+              {t("חסימת תאריכים")}
             </Button>
           </div>
         }
       />
-      <ul className="mt-4 flex flex-wrap gap-4 text-sm text-muted" aria-label="מקרא">
-        <li className="flex items-center gap-1.5"><span className="size-3 rounded-sm bg-accent" />הזמנה מאושרת</li>
-        <li className="flex items-center gap-1.5"><span className="size-3 rounded-sm bg-[#e8a20c]" />בקשה ממתינה</li>
-        <li className="flex items-center gap-1.5"><span className="size-3 rounded-sm bg-line-strong" />חסום</li>
-        <li className="flex items-center gap-1.5"><span className="size-3 rounded-sm border border-line-strong bg-card" />פנוי</li>
+      <ul className="mt-4 flex flex-wrap gap-4 text-sm text-muted" aria-label={t("מקרא")}>
+        <li className="flex items-center gap-1.5"><span className="size-3 rounded-sm bg-accent" />{t("הזמנה מאושרת")}</li>
+        <li className="flex items-center gap-1.5"><span className="size-3 rounded-sm bg-[#e8a20c]" />{t("בקשה ממתינה")}</li>
+        <li className="flex items-center gap-1.5"><span className="size-3 rounded-sm bg-line-strong" />{t("חסום")}</li>
+        <li className="flex items-center gap-1.5"><span className="size-3 rounded-sm border border-line-strong bg-card" />{t("פנוי")}</li>
       </ul>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-[1fr_340px] xl:items-start">
@@ -110,7 +112,14 @@ export function CalendarView({ op, bookings }: { op: Operator; bookings: Booking
                     key={c.date}
                     type="button"
                     aria-pressed={isSel}
-                    aria-label={`${c.day} ${monthNames[Number(c.date.slice(5, 7)) - 1]}${approved ? `, ${approved} מאושרות` : ""}${pend ? `, ${pend} ממתינות` : ""}${blockedDay ? ", חסום" : ""}`}
+                    aria-label={[
+                      `${c.day} ${monthNames[Number(c.date.slice(5, 7)) - 1]}`,
+                      approved ? t("{n} מאושרות", { n: approved }) : "",
+                      pend ? t("{n} ממתינות", { n: pend }) : "",
+                      blockedDay ? t("חסום") : "",
+                    ]
+                      .filter(Boolean)
+                      .join(", ")}
                     onClick={() => setSelected(c.date)}
                     className={cx(
                       "flex min-h-16 flex-col items-stretch gap-1 rounded-xl border p-1.5 text-start transition-colors sm:min-h-24 sm:p-2",
@@ -121,13 +130,13 @@ export function CalendarView({ op, bookings }: { op: Operator; bookings: Booking
                   >
                     <span className="text-[15px] font-bold tabular">{c.day}</span>
                     <span className="hidden flex-col gap-1 sm:flex">
-                      {blockedDay && <span className="truncate rounded-md bg-line px-1.5 py-0.5 text-[12px] font-semibold text-muted">חסום</span>}
+                      {blockedDay && <span className="truncate rounded-md bg-line px-1.5 py-0.5 text-[12px] font-semibold text-muted">{t("חסום")}</span>}
                       {full && !blockedDay ? (
-                        <span className="truncate rounded-md bg-accent px-1.5 py-0.5 text-[12px] font-semibold text-white">מלא · {approved} אירועים</span>
+                        <span className="truncate rounded-md bg-accent px-1.5 py-0.5 text-[12px] font-semibold text-white">{t("מלא · {n} אירועים", { n: approved })}</span>
                       ) : (
-                        approved > 0 && <span className="truncate rounded-md bg-accent-soft px-1.5 py-0.5 text-[12px] font-semibold text-accent-ink">{approved} מאושר{approved > 1 ? "ות" : ""}</span>
+                        approved > 0 && <span className="truncate rounded-md bg-accent-soft px-1.5 py-0.5 text-[12px] font-semibold text-accent-ink">{t("{n} מאושרות", { n: approved })}</span>
                       )}
-                      {pend > 0 && <span className="truncate rounded-md bg-warning-soft px-1.5 py-0.5 text-[12px] font-semibold text-warning">{pend} ממתינ{pend > 1 ? "ות" : "ה"}</span>}
+                      {pend > 0 && <span className="truncate rounded-md bg-warning-soft px-1.5 py-0.5 text-[12px] font-semibold text-warning">{t("{n} ממתינות", { n: pend })}</span>}
                     </span>
                     <span className="flex gap-1 sm:hidden" aria-hidden>
                       {approved > 0 && <span className="size-1.5 rounded-full bg-accent" />}
@@ -143,69 +152,69 @@ export function CalendarView({ op, bookings }: { op: Operator; bookings: Booking
 
         <div className="flex flex-col gap-4">
           <Card className="p-5">
-            <CardHeader title={`${sd} ב${monthNames[sm - 1]}`} level={2} />
-            {isBlocked(selected) && <Badge className="mt-3">התאריך חסום להזמנות חדשות</Badge>}
+            <CardHeader title={t("{day} ב{month}", { day: sd, month: monthNames[sm - 1] })} level={2} />
+            {isBlocked(selected) && <Badge className="mt-3">{t("התאריך חסום להזמנות חדשות")}</Badge>}
             <ul className="mt-3 flex flex-col gap-2">
               {sel.map((b: Booking) => (
                 <li key={b.id} className="rounded-xl bg-sunken p-3">
                   <p className="flex items-baseline gap-3">
                     <span className="font-extrabold tabular">{b.time}</span>
                     <span className="text-[15px]">
-                      {b.customerName} · {b.eventType}, {b.city}
+                      {b.customerName} · {t.maybe(b.eventType)}, {b.city}
                     </span>
                   </p>
                   <Badge tone={b.status === "pending" ? "warning" : "accent"} className="mt-1.5">
-                    {b.status === "pending" ? "ממתינה" : statusMeta[b.status].label}
+                    {t(b.status === "pending" ? "ממתינה" : statusMeta[b.status].label)}
                   </Badge>
                 </li>
               ))}
-              {sel.length === 0 && <li className="py-4 text-center text-[15px] text-muted">אין אירועים ביום הזה</li>}
+              {sel.length === 0 && <li className="py-4 text-center text-[15px] text-muted">{t("אין אירועים ביום הזה")}</li>}
             </ul>
             <div className="mt-4 flex flex-wrap gap-2">
-              {sel.some((b) => b.status === "pending") && <ButtonLink href={`/operator/requests?id=${sel.find((b) => b.status === "pending")!.id}`}>לבקשות של היום</ButtonLink>}
+              {sel.some((b) => b.status === "pending") && <ButtonLink href={`/operator/requests?id=${sel.find((b) => b.status === "pending")!.id}`}>{t("לבקשות של היום")}</ButtonLink>}
               <Button variant="secondary" onClick={() => toggleBlock(selected)}>
-                {isBlocked(selected) ? "פתיחת היום" : "חסימת היום"}
+                {t(isBlocked(selected) ? "פתיחת היום" : "חסימת היום")}
               </Button>
             </div>
-            <p className="mt-2 text-[13px] text-muted">חסימה לא מבטלת הזמנות קיימות, רק מונעת בקשות חדשות.</p>
+            <p className="mt-2 text-[13px] text-muted">{t("חסימה לא מבטלת הזמנות קיימות, רק מונעת בקשות חדשות.")}</p>
           </Card>
 
           <Card className="p-5">
-            <CardHeader title="כללי זמינות" sub="לקוחות רואים רק שעות פנויות. אחרי אישור הזמנה, השעה וזמן הנסיעה נחסמים אוטומטית." />
+            <CardHeader title={t("כללי זמינות")} sub={t("לקוחות רואים רק שעות פנויות. אחרי אישור הזמנה, השעה וזמן הנסיעה נחסמים אוטומטית.")} />
             <fieldset className="mt-4">
-              <legend className="text-sm font-semibold">שעות פעילות קבועות</legend>
-              <div className="mt-2 grid grid-cols-[56px_1fr_1fr] items-center gap-2">
+              <legend className="text-sm font-semibold">{t("שעות פעילות קבועות")}</legend>
+              <div className="mt-2 grid grid-cols-[64px_1fr_1fr] items-center gap-2">
                 <span aria-hidden />
-                <span aria-hidden className="text-[13px] text-muted">משעה</span>
-                <span aria-hidden className="text-[13px] text-muted">עד שעה</span>
+                <span aria-hidden className="text-[13px] text-muted">{t("משעה")}</span>
+                <span aria-hidden className="text-[13px] text-muted">{t("עד שעה|time")}</span>
                 {weeklyHours.map(([d, from, to]) => (
                   <Fragment key={d}>
-                    <span className="text-[15px] font-semibold">{d}</span>
-                    <Input type="time" aria-label={`${d}, משעה`} defaultValue={from} />
-                    <Input type="time" aria-label={`${d}, עד שעה`} defaultValue={to} />
+                    <span className="text-[15px] font-semibold">{t(d)}</span>
+                    <Input type="time" aria-label={`${t(d)}, ${t("משעה")}`} defaultValue={from} />
+                    <Input type="time" aria-label={`${t(d)}, ${t("עד שעה|time")}`} defaultValue={to} />
                   </Fragment>
                 ))}
               </div>
             </fieldset>
             <div className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-4">
-              <Field label="עד כמה אירועים ביום" htmlFor="max-day">
+              <Field label={t("עד כמה אירועים ביום")} htmlFor="max-day">
                 <Select id="max-day" value={maxPerDay} onChange={(e) => setMaxPerDay(e.target.value)}>
                   {["1", "2", "3", "4", "5"].map((n) => (
                     <option key={n}>{n}</option>
                   ))}
                 </Select>
               </Field>
-              <Field label="זמן נסיעה בין אירועים" htmlFor="travel">
+              <Field label={t("זמן נסיעה בין אירועים")} htmlFor="travel">
                 <Select id="travel" value={travel} onChange={(e) => setTravel(e.target.value)}>
-                  <option value="30">חצי שעה</option>
-                  <option value="60">שעה</option>
-                  <option value="90">שעה וחצי</option>
+                  <option value="30">{t("חצי שעה")}</option>
+                  <option value="60">{t("שעה")}</option>
+                  <option value="90">{t("שעה וחצי")}</option>
                 </Select>
               </Field>
             </div>
-            <Checkbox className="mt-2" label="סנכרון עם היומן בטלפון" checked={sync} onChange={() => setSync(!sync)} />
-            <Button className="mt-2" variant="secondary" onClick={() => toast("כללי הזמינות נשמרו")}>
-              שמירת כללי הזמינות
+            <Checkbox className="mt-2" label={t("סנכרון עם היומן בטלפון")} checked={sync} onChange={() => setSync(!sync)} />
+            <Button className="mt-2" variant="secondary" onClick={() => toast(t("כללי הזמינות נשמרו"))}>
+              {t("שמירת כללי הזמינות")}
             </Button>
           </Card>
         </div>
@@ -214,7 +223,7 @@ export function CalendarView({ op, bookings }: { op: Operator; bookings: Booking
       <Sheet
         open={rangeOpen}
         onClose={() => setRangeOpen(false)}
-        title="חסימת תאריכים"
+        title={t("חסימת תאריכים")}
         footer={
           <Button
             className="w-full"
@@ -226,19 +235,19 @@ export function CalendarView({ op, bookings }: { op: Operator; bookings: Booking
                 out.push(iso(d.getFullYear(), d.getMonth(), d.getDate()));
                 d.setDate(d.getDate() + 1);
               }
-              saveBlocked(Array.from(new Set([...blocked, ...out])), `${out.length} ימים נחסמו`);
+              saveBlocked(Array.from(new Set([...blocked, ...out])), t("{n} ימים נחסמו", { n: out.length }));
               setRangeOpen(false);
             }}
           >
-            חסימה
+            {t("חסימה")}
           </Button>
         }
       >
         <div className="grid grid-cols-2 gap-3">
-          <Field label="מתאריך" htmlFor="r-from">
+          <Field label={t("מתאריך")} htmlFor="r-from">
             <Input id="r-from" type="date" min={today} value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} />
           </Field>
-          <Field label="עד תאריך" htmlFor="r-to">
+          <Field label={t("עד תאריך")} htmlFor="r-to">
             <Input id="r-to" type="date" min={range.from} value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} />
           </Field>
         </div>

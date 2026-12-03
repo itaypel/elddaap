@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { Check, CircleCheckBig, Loader2, ShieldCheck } from "lucide-react";
-import { type Booking, type Profile, cancellationPolicies, depositOf, durationText, money, plusDays, shortDate, weekday } from "@/lib/data";
+import { type Booking, type Profile, cancellationPolicies, depositOf, plusDays } from "@/lib/data";
+import { useT } from "@/lib/i18n/client";
 import { useStore } from "@/lib/store";
 import { payBooking } from "@/app/actions";
 import { downloadIcs } from "@/lib/ics";
@@ -22,6 +23,9 @@ const fmtExp = (v: string) => {
 };
 
 export function PayView({ booking: b, profile, deposit: depositRate }: { booking: Booking | null; profile: Profile | null; deposit: number }) {
+  const t = useT();
+  const money = t.money;
+  const shortDate = t.shortDate;
   const toast = useStore((s) => s.toast);
   const [pending, start] = useTransition();
   const [amount, setAmount] = useState<"deposit" | "full">("deposit");
@@ -37,10 +41,10 @@ export function PayView({ booking: b, profile, deposit: depositRate }: { booking
       <>
         <FlowHeader backHref="/bookings" backLabel="להזמנות שלי" />
         <main id="main" className="mx-auto max-w-lg px-4 py-20 text-center">
-          <h1 className="text-2xl font-extrabold">ההזמנה לא נמצאה</h1>
-          <p className="mt-2 text-muted">ייתכן שהקישור ישן. כל ההזמנות שלכם מחכות באזור האישי.</p>
+          <h1 className="text-2xl font-extrabold">{t("ההזמנה לא נמצאה")}</h1>
+          <p className="mt-2 text-muted">{t("ייתכן שהקישור ישן. כל ההזמנות שלכם מחכות באזור האישי.")}</p>
           <ButtonLink href="/bookings" className="mt-6">
-            להזמנות שלי
+            {t("להזמנות שלי")}
           </ButtonLink>
         </main>
       </>
@@ -57,15 +61,15 @@ export function PayView({ booking: b, profile, deposit: depositRate }: { booking
 
   const errors: Record<string, string> = {};
   if (method === "card") {
-    if (card.number.replace(/\s/g, "").length < 15) errors.number = "מספר כרטיס לא מלא";
+    if (card.number.replace(/\s/g, "").length < 15) errors.number = t("מספר כרטיס לא מלא");
     const [mm, yy] = card.exp.split("/").map(Number);
     const now = new Date();
     const expired = !yy || 2000 + yy < now.getFullYear() || (2000 + yy === now.getFullYear() && mm < now.getMonth() + 1);
-    if (!mm || mm > 12 || expired) errors.exp = "תוקף לא תקין";
-    if (!/^\d{3,4}$/.test(card.cvv)) errors.cvv = "3 או 4 ספרות";
-    if (!/^\d{9}$/.test(card.holderId)) errors.holderId = "9 ספרות, כולל ספרת ביקורת";
+    if (!mm || mm > 12 || expired) errors.exp = t("תוקף לא תקין");
+    if (!/^\d{3,4}$/.test(card.cvv)) errors.cvv = t("3 או 4 ספרות");
+    if (!/^\d{9}$/.test(card.holderId)) errors.holderId = t("9 ספרות, כולל ספרת ביקורת");
   }
-  if (invoice === "company" && !company.name.trim()) errors.company = "הוסיפו שם לחשבונית";
+  if (invoice === "company" && !company.name.trim()) errors.company = t("הוסיפו שם לחשבונית");
 
   const submit = () => {
     setTried(true);
@@ -91,15 +95,15 @@ export function PayView({ booking: b, profile, deposit: depositRate }: { booking
         <FlowHeader backHref="/bookings" backLabel="להזמנות שלי" />
         <main id="main" className="mx-auto max-w-lg px-4 py-16 text-center">
           <CircleCheckBig aria-hidden className="mx-auto size-14 text-success" strokeWidth={1.6} />
-          <h1 className="mt-4 text-[28px] font-extrabold tracking-tight">{state === "done" ? "התשלום התקבל" : "ההזמנה כבר שולמה"}</h1>
+          <h1 className="mt-4 text-[28px] font-extrabold tracking-tight">{t(state === "done" ? "התשלום התקבל" : "ההזמנה כבר שולמה")}</h1>
           <p className="mt-2 text-[17px] leading-relaxed text-muted">
-            {op.name} שמורים לכם ל{weekday(b.date)} {shortDate(b.date)} ב־{b.time}. אישור וקבלה נשלחו ל־{profile?.email ?? b.email}.
+            {t("{name} שמורים לכם ל{day} {date} ב־{time}. אישור וקבלה נשלחו ל־{email}.", { name: op.name, day: t.weekday(b.date), date: shortDate(b.date), time: b.time, email: profile?.email ?? b.email })}
           </p>
           <div className="mt-8 flex flex-col justify-center gap-2 sm:flex-row">
-            <Button variant="secondary" onClick={() => downloadIcs(b)}>
-              הוספה ליומן
+            <Button variant="secondary" onClick={() => downloadIcs(b, t)}>
+              {t("הוספה ליומן")}
             </Button>
-            <ButtonLink href="/bookings">להזמנות שלי</ButtonLink>
+            <ButtonLink href="/bookings">{t("להזמנות שלי")}</ButtonLink>
           </div>
         </main>
       </>
@@ -111,10 +115,10 @@ export function PayView({ booking: b, profile, deposit: depositRate }: { booking
       <>
         <FlowHeader backHref="/bookings" backLabel="להזמנות שלי" />
         <main id="main" className="mx-auto max-w-lg px-4 py-20 text-center">
-          <h1 className="text-2xl font-extrabold">{b.status === "pending" ? "המפעיל עוד לא אישר" : "אין מה לשלם כרגע"}</h1>
-          <p className="mt-2 text-muted">{b.status === "pending" ? "נשלח לכם הודעה ברגע שהמפעיל יאשר, ואז אפשר לשלם מקדמה." : "סטטוס ההזמנה מעודכן באזור האישי."}</p>
+          <h1 className="text-2xl font-extrabold">{t(b.status === "pending" ? "המפעיל עוד לא אישר" : "אין מה לשלם כרגע")}</h1>
+          <p className="mt-2 text-muted">{t(b.status === "pending" ? "נשלח לכם הודעה ברגע שהמפעיל יאשר, ואז אפשר לשלם מקדמה." : "סטטוס ההזמנה מעודכן באזור האישי.")}</p>
           <ButtonLink href="/bookings" className="mt-6">
-            להזמנות שלי
+            {t("להזמנות שלי")}
           </ButtonLink>
         </main>
       </>
@@ -130,22 +134,22 @@ export function PayView({ booking: b, profile, deposit: depositRate }: { booking
       <main id="main" className="mx-auto max-w-6xl px-4 pt-8 sm:px-6">
         <Badge tone="success" className="text-sm">
           <Check aria-hidden className="size-4" strokeWidth={2.5} />
-          {op.name} אישר את ההזמנה
+          {t("{name} אישר את ההזמנה", { name: op.name })}
         </Badge>
-        <h1 className="mt-3 text-[28px] font-extrabold tracking-tight sm:text-[34px]">תשלום ושמירת התאריך</h1>
+        <h1 className="mt-3 text-[28px] font-extrabold tracking-tight sm:text-[34px]">{t("תשלום ושמירת התאריך")}</h1>
         <p className="mt-1.5 text-[15px] text-muted sm:text-base">
-          התאריך שמור לכם עד {shortDate(holdUntil)} בשעה 23:59. אחרי התשלום ההזמנה מאושרת סופית.
+          {t("התאריך שמור לכם עד {date} בשעה 23:59. אחרי התשלום ההזמנה מאושרת סופית.", { date: shortDate(holdUntil) })}
         </p>
 
         <div className="mt-6 grid gap-5 lg:grid-cols-[1fr_340px] lg:items-start">
           <div className="flex flex-col gap-4">
             <Card className="p-5">
-              <h2 className="text-lg font-bold">כמה לשלם עכשיו</h2>
-              <div role="radiogroup" aria-label="סכום לתשלום" className="mt-4 flex flex-col gap-2">
+              <h2 className="text-lg font-bold">{t("כמה לשלם עכשיו")}</h2>
+              <div role="radiogroup" aria-label={t("סכום לתשלום")} className="mt-4 flex flex-col gap-2">
                 {(
                   [
-                    ["deposit", `מקדמה עכשיו: ${money(deposit)}`, `היתרה, ${money(total - deposit)}, תחויב באותו כרטיס יום אחרי האירוע`, true],
-                    ["full", `תשלום מלא: ${money(total)}`, "אפשר לחלק עד 3 תשלומים בלי ריבית", false],
+                    ["deposit", t("מקדמה עכשיו: {amount}", { amount: money(deposit) }), t("היתרה, {amount}, תחויב באותו כרטיס יום אחרי האירוע", { amount: money(total - deposit) }), true],
+                    ["full", t("תשלום מלא: {amount}", { amount: money(total) }), t("אפשר לחלק עד 3 תשלומים בלי ריבית"), false],
                   ] as const
                 ).map(([v, title, sub, rec]) => (
                   <label
@@ -160,18 +164,18 @@ export function PayView({ booking: b, profile, deposit: depositRate }: { booking
                       <span className="block font-bold tabular">{title}</span>
                       <span className="mt-0.5 block text-sm text-muted">{sub}</span>
                     </span>
-                    {rec && <span className="text-sm font-bold text-accent-ink">מומלץ</span>}
+                    {rec && <span className="text-sm font-bold text-accent-ink">{t("מומלץ")}</span>}
                   </label>
                 ))}
               </div>
             </Card>
 
             <Card className="p-5">
-              <h2 className="text-lg font-bold">אמצעי תשלום</h2>
+              <h2 className="text-lg font-bold">{t("אמצעי תשלום")}</h2>
               <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {(
                   [
-                    ["card", "כרטיס אשראי"],
+                    ["card", t("כרטיס אשראי")],
                     ["bit", "Bit"],
                     ["apple", "Apple Pay"],
                     ["google", "Google Pay"],
@@ -184,65 +188,65 @@ export function PayView({ booking: b, profile, deposit: depositRate }: { booking
               </div>
               {method === "card" ? (
                 <div className="mt-5 grid gap-4 sm:grid-cols-4">
-                  <Field label="מספר כרטיס" htmlFor="pay-number" className="sm:col-span-4">
+                  <Field label={t("מספר כרטיס")} htmlFor="pay-number" className="sm:col-span-4">
                     <Input
                       id="pay-number"
                       dir="ltr"
                       inputMode="numeric"
                       autoComplete="cc-number"
                       placeholder="0000 0000 0000 0000"
-                      className="text-end tabular"
+                      className="rtl:text-end tabular"
                       value={card.number}
                       onChange={(e) => setCard({ ...card, number: fmtCard(e.target.value) })}
                       {...inv("number")}
                     />
                     {err("number")}
                   </Field>
-                  <Field label="תוקף" htmlFor="pay-exp">
-                    <Input id="pay-exp" dir="ltr" inputMode="numeric" autoComplete="cc-exp" placeholder="MM/YY" className="text-end tabular" value={card.exp} onChange={(e) => setCard({ ...card, exp: fmtExp(e.target.value) })} {...inv("exp")} />
+                  <Field label={t("תוקף")} htmlFor="pay-exp">
+                    <Input id="pay-exp" dir="ltr" inputMode="numeric" autoComplete="cc-exp" placeholder="MM/YY" className="rtl:text-end tabular" value={card.exp} onChange={(e) => setCard({ ...card, exp: fmtExp(e.target.value) })} {...inv("exp")} />
                     {err("exp")}
                   </Field>
-                  <Field label="3 ספרות בגב הכרטיס" htmlFor="pay-cvv">
-                    <Input id="pay-cvv" dir="ltr" inputMode="numeric" autoComplete="cc-csc" placeholder="000" className="text-end tabular" value={card.cvv} onChange={(e) => setCard({ ...card, cvv: e.target.value.replace(/\D/g, "").slice(0, 4) })} {...inv("cvv")} />
+                  <Field label={t("3 ספרות בגב הכרטיס")} htmlFor="pay-cvv">
+                    <Input id="pay-cvv" dir="ltr" inputMode="numeric" autoComplete="cc-csc" placeholder="000" className="rtl:text-end tabular" value={card.cvv} onChange={(e) => setCard({ ...card, cvv: e.target.value.replace(/\D/g, "").slice(0, 4) })} {...inv("cvv")} />
                     {err("cvv")}
                   </Field>
-                  <Field label="ת.ז. בעל הכרטיס" htmlFor="pay-holderId">
-                    <Input id="pay-holderId" dir="ltr" inputMode="numeric" className="text-end tabular" value={card.holderId} onChange={(e) => setCard({ ...card, holderId: e.target.value.replace(/\D/g, "").slice(0, 9) })} {...inv("holderId")} />
+                  <Field label={t("ת.ז. בעל הכרטיס")} htmlFor="pay-holderId">
+                    <Input id="pay-holderId" dir="ltr" inputMode="numeric" className="rtl:text-end tabular" value={card.holderId} onChange={(e) => setCard({ ...card, holderId: e.target.value.replace(/\D/g, "").slice(0, 9) })} {...inv("holderId")} />
                     {err("holderId")}
                   </Field>
-                  <Field label="מספר תשלומים" htmlFor="pay-inst">
+                  <Field label={t("מספר תשלומים")} htmlFor="pay-inst">
                     <Select id="pay-inst" value={card.installments} disabled={amount === "deposit"} onChange={(e) => setCard({ ...card, installments: e.target.value })}>
-                      <option value="1">תשלום אחד</option>
-                      <option value="2">2 תשלומים</option>
-                      <option value="3">3 תשלומים</option>
+                      <option value="1">{t("תשלום אחד")}</option>
+                      <option value="2">{t("{n} תשלומים", { n: 2 })}</option>
+                      <option value="3">{t("{n} תשלומים", { n: 3 })}</option>
                     </Select>
                   </Field>
                 </div>
               ) : (
                 <p className="mt-5 rounded-xl bg-sunken p-4 text-[15px]">
-                  אחרי הלחיצה על תשלום תועברו לאישור ב־{method === "bit" ? "Bit" : method === "apple" ? "Apple Pay" : "Google Pay"}, ותחזרו לכאן אוטומטית.
+                  {t("אחרי הלחיצה על תשלום תועברו לאישור ב־{method}, ותחזרו לכאן אוטומטית.", { method: method === "bit" ? "Bit" : method === "apple" ? "Apple Pay" : "Google Pay" })}
                 </p>
               )}
               <p className="mt-4 flex items-start gap-2 rounded-xl bg-sunken p-3 text-sm text-muted">
                 <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />
-                התשלום עובר דרך ספק סליקה מאובטח שמחלק אותו בין המפעיל לפלטפורמה. פרטי הכרטיס לא נשמרים אצלנו.
+                {t("התשלום עובר דרך ספק סליקה מאובטח שמחלק אותו בין המפעיל לפלטפורמה. פרטי הכרטיס לא נשמרים אצלנו.")}
               </p>
-              <p className="mt-2 text-[13px] text-muted">גרסת הדגמה: אפשר להזין 4242 4242 4242 4242, תוקף 12/28, 123 ות.ז. של 9 ספרות. לא מתבצע חיוב.</p>
+              <p className="mt-2 text-[13px] text-muted">{t("גרסת הדגמה: אפשר להזין 4242 4242 4242 4242, תוקף 12/28, 123 ות.ז. של 9 ספרות. לא מתבצע חיוב.")}</p>
             </Card>
 
             <Card className="p-5">
-              <h2 className="text-lg font-bold">חשבונית</h2>
+              <h2 className="text-lg font-bold">{t("חשבונית")}</h2>
               <div className="mt-2">
-                <Radio name="invoice" checked={invoice === "personal"} onChange={() => setInvoice("personal")} label={`על שם ${profile?.fullName || b.customerName}, נשלחת ל־${profile?.email ?? b.email}`} />
-                <Radio name="invoice" checked={invoice === "company"} onChange={() => setInvoice("company")} label="על שם מוסד או חברה" />
+                <Radio name="invoice" checked={invoice === "personal"} onChange={() => setInvoice("personal")} label={t("על שם {name}, נשלחת ל־{email}", { name: profile?.fullName || b.customerName, email: profile?.email ?? b.email })} />
+                <Radio name="invoice" checked={invoice === "company"} onChange={() => setInvoice("company")} label={t("על שם מוסד או חברה")} />
               </div>
               {invoice === "company" && (
                 <div className="mt-3 grid gap-4 sm:grid-cols-2">
-                  <Field label="שם המוסד או החברה" htmlFor="pay-company">
+                  <Field label={t("שם המוסד או החברה")} htmlFor="pay-company">
                     <Input id="pay-company" autoComplete="organization" value={company.name} onChange={(e) => setCompany({ ...company, name: e.target.value })} {...inv("company")} />
                     {err("company")}
                   </Field>
-                  <Field label="ח.פ. או ע.מ." htmlFor="pay-companyId">
+                  <Field label={t("ח.פ. או ע.מ.")} htmlFor="pay-companyId">
                     <Input id="pay-companyId" inputMode="numeric" value={company.id} onChange={(e) => setCompany({ ...company, id: e.target.value.replace(/\D/g, "") })} />
                   </Field>
                 </div>
@@ -257,23 +261,23 @@ export function PayView({ booking: b, profile, deposit: depositRate }: { booking
                 <div>
                   <p className="font-bold">{op.name}</p>
                   <p className="text-[13px] text-muted">
-                    {pkg.name} · {durationText(pkg.durationMin)} · הזמנה #{b.id}
+                    {pkg.name} · {t.duration(pkg.durationMin)} · {t("הזמנה #{id}", { id: b.id })}
                   </p>
                 </div>
               </div>
               <dl className="mt-4 border-t border-line pt-3">
-                <DefinitionRow term="מתי">
-                  {weekday(b.date)} {shortDate(b.date)} · {b.time}
+                <DefinitionRow term={t("מתי")}>
+                  {t.weekday(b.date)} {shortDate(b.date)} · {b.time}
                 </DefinitionRow>
-                <DefinitionRow term="איפה">{b.city}</DefinitionRow>
-                <DefinitionRow term="ילדים">
-                  {b.kids} · גילאי {b.ageRange}
+                <DefinitionRow term={t("איפה")}>{b.city}</DefinitionRow>
+                <DefinitionRow term={t("ילדים")}>
+                  {b.kids} · {t("גילאי {range}", { range: b.ageRange })}
                 </DefinitionRow>
               </dl>
               <dl className="mt-3 border-t border-line pt-3">
-                <DefinitionRow term="מחיר ההזמנה (כולל מע״מ)">{money(total)}</DefinitionRow>
-                <DefinitionRow term="דמי שירות">{money(0)}</DefinitionRow>
-                <DefinitionRow term="לתשלום עכשיו" strong>
+                <DefinitionRow term={t("מחיר ההזמנה (כולל מע״מ)")}>{money(total)}</DefinitionRow>
+                <DefinitionRow term={t("דמי שירות")}>{money(0)}</DefinitionRow>
+                <DefinitionRow term={t("לתשלום עכשיו")} strong>
                   {money(due)}
                 </DefinitionRow>
               </dl>
@@ -281,28 +285,33 @@ export function PayView({ booking: b, profile, deposit: depositRate }: { booking
                 {state === "processing" ? (
                   <>
                     <Loader2 aria-hidden className="size-5 animate-spin" />
-                    מעבד תשלום…
+                    {t("מעבד תשלום…")}
                   </>
                 ) : (
-                  <>תשלום {money(due)}</>
+                  <>{t("תשלום {amount}", { amount: money(due) })}</>
                 )}
               </Button>
               <p className="mt-2 text-center text-[13px] leading-relaxed text-muted">
                 {op.cancellation === "regular"
-                  ? `ביטול חינם עד ${shortDate(freeUntil)}. אחרי זה מוחזרת 50% מהמקדמה עד ${shortDate(plusDays(b.date, -7))}.`
-                  : cancellationPolicies[op.cancellation].short}
+                  ? t("ביטול חינם עד {date}. אחרי זה מוחזרת 50% מהמקדמה עד {date2}.", { date: shortDate(freeUntil), date2: shortDate(plusDays(b.date, -7)) })
+                  : t(cancellationPolicies[op.cancellation].short)}{" "}
+                {t("בנוסף שמורה לכם")}{" "}
+                <Link href="/info/cancellation" className="font-semibold text-accent-ink underline underline-offset-2">
+                  {t("זכות הביטול לפי חוק הגנת הצרכן")}
+                </Link>
+                .
               </p>
             </Card>
             <Card className="p-5">
-              <h2 className="font-bold">אחרי התשלום</h2>
+              <h2 className="font-bold">{t("אחרי התשלום")}</h2>
               <ul className="mt-3 flex list-disc flex-col gap-1.5 ps-5 text-sm text-muted marker:text-subtle">
-                <li>אישור הזמנה וקבלה במייל ובוואטסאפ</li>
-                <li>פרטי הקשר של המפעיל נפתחים לכם</li>
-                <li>תזכורת יום לפני האירוע</li>
+                <li>{t("אישור הזמנה וקבלה במייל ובוואטסאפ")}</li>
+                <li>{t("פרטי הקשר של המפעיל נפתחים לכם")}</li>
+                <li>{t("תזכורת יום לפני האירוע")}</li>
                 <li>
-                  אחרי האירוע: בקשה לדרג ·{" "}
+                  {t("אחרי האירוע: בקשה לדרג")} ·{" "}
                   <Link href="/info/cancellation" className="font-semibold text-accent-ink hover:underline">
-                    מדיניות ביטולים
+                    {t("מדיניות ביטולים")}
                   </Link>
                 </li>
               </ul>

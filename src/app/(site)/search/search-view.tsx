@@ -14,15 +14,12 @@ import {
   categories as allCategories,
   categoryById,
   locationTypes,
-  money,
   plusDays,
   priceFrom,
   todayIso,
   regions,
-  shortDate,
-  weekday,
-  durationText,
 } from "@/lib/data";
+import { useT } from "@/lib/i18n/client";
 import { useStore } from "@/lib/store";
 import { OperatorMedia } from "@/components/brand";
 import { HeroSearch } from "@/components/hero-search";
@@ -43,6 +40,7 @@ type Filters = {
 const minDuration = (o: Operator) => Math.min(...o.packages.map((p) => p.durationMin));
 
 export function SearchView({ operators, activeCategories }: { operators: Operator[]; activeCategories: CategoryId[] }) {
+  const t = useT();
   const params = useSearchParams();
   const date = params.get("date") || plusDays(todayIso(), 14);
   const type = params.get("type") || "יום הולדת";
@@ -108,7 +106,14 @@ export function SearchView({ operators, activeCategories }: { operators: Operato
 
   const resetFilters = () => setF({ onlyAvailable: true, ages: [], priceMin: "", priceMax: "", cats: [], locs: [], duration: "any", rating: "any" });
 
-  const chips = [type, `${weekday(date)}, ${shortDate(date)}.${date.slice(0, 4)}`, age ? `גילאי ${ageRanges.find((a) => a.id === age)?.label}` : null, regionSel || null, budget ? `עד ${money(Number(budget))}` : null].filter(Boolean);
+  const ageLabel = ageRanges.find((a) => a.id === age)?.label;
+  const chips = [
+    t(type),
+    t.dayLabel(date),
+    ageLabel ? t("גילאי {range}", { range: t(ageLabel) }) : null,
+    regionSel ? t(regionSel) : null,
+    budget ? t("עד {amount}", { amount: t.money(Number(budget)) }) : null,
+  ].filter(Boolean);
 
   const filterPanel = <FilterPanel f={f} setF={setF} onReset={resetFilters} cats={activeCategories} />;
 
@@ -117,7 +122,7 @@ export function SearchView({ operators, activeCategories }: { operators: Operato
       {/* Search summary */}
       <div className="border-b border-line bg-card">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 px-4 py-3 sm:px-6">
-          <span className="text-sm text-muted">החיפוש שלך:</span>
+          <span className="text-sm text-muted">{t("החיפוש שלך:")}</span>
           <ul className="no-scrollbar flex flex-1 gap-2 overflow-x-auto">
             {chips.map((c) => (
               <li key={c as string} className="shrink-0 rounded-full border border-line-strong px-3 py-1 text-sm font-medium">
@@ -126,7 +131,7 @@ export function SearchView({ operators, activeCategories }: { operators: Operato
             ))}
           </ul>
           <Button variant="link" size="sm" onClick={() => setEditing((v) => !v)} aria-expanded={editing}>
-            {editing ? "סגירה" : "שינוי חיפוש"}
+            {t(editing ? "סגירה" : "שינוי חיפוש")}
           </Button>
         </div>
         {editing && (
@@ -138,11 +143,11 @@ export function SearchView({ operators, activeCategories }: { operators: Operato
 
       <div className="mx-auto grid max-w-6xl gap-6 px-4 pt-6 pb-28 sm:px-6 lg:grid-cols-[260px_1fr] lg:pt-8">
         {/* Sidebar (regular width) */}
-        <aside className="hidden flex-col gap-4 lg:flex" aria-label="סינון תוצאות">
+        <aside className="hidden flex-col gap-4 lg:flex" aria-label={t("סינון תוצאות")}>
           <Card className="overflow-hidden">
             <button type="button" onClick={() => setView("map")} className="block w-full text-start">
               <MiniMap results={results} />
-              <span className="flex min-h-11 items-center px-4 text-sm font-semibold text-accent-ink">הצגת התוצאות על המפה</span>
+              <span className="flex min-h-11 items-center px-4 text-sm font-semibold text-accent-ink">{t("הצגת התוצאות על המפה")}</span>
             </button>
           </Card>
           <Card className="p-4">{filterPanel}</Card>
@@ -151,7 +156,7 @@ export function SearchView({ operators, activeCategories }: { operators: Operato
         <section aria-labelledby="results-title">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h1 id="results-title" className="text-2xl font-extrabold tracking-tight">
-              {results.length} מפעילים {f.onlyAvailable ? "פנויים" : ""} ב־{shortDate(date)}
+              {t(f.onlyAvailable ? "{n} מפעילים פנויים ב־{date}" : "{n} מפעילים ב־{date}", { n: results.length, date: t.shortDate(date) })}
             </h1>
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -160,27 +165,27 @@ export function SearchView({ operators, activeCategories }: { operators: Operato
                 className="flex min-h-11 items-center gap-2 rounded-xl border border-line-strong bg-card px-4 text-sm font-semibold lg:hidden"
               >
                 <SlidersHorizontal aria-hidden className="size-4" />
-                סינון
+                {t("סינון")}
                 {activeFilterCount > 0 && <span className="grid min-w-5 place-items-center rounded-full bg-accent px-1 text-xs leading-5 text-white">{activeFilterCount}</span>}
               </button>
               <label className="flex items-center gap-2 text-sm text-muted">
-                <span className="hidden sm:inline">מיון</span>
-                <Select aria-label="מיון" value={sort} onChange={(e) => setSort(e.target.value)} className="min-w-36 text-sm">
-                  <option value="best">הכי מתאים</option>
-                  <option value="price">מחיר: מהנמוך</option>
-                  <option value="rating">דירוג גבוה</option>
-                  <option value="reviews">הכי הרבה ביקורות</option>
+                <span className="hidden sm:inline">{t("מיון")}</span>
+                <Select aria-label={t("מיון")} value={sort} onChange={(e) => setSort(e.target.value)} className="min-w-36 text-sm">
+                  <option value="best">{t("הכי מתאים")}</option>
+                  <option value="price">{t("מחיר: מהנמוך")}</option>
+                  <option value="rating">{t("דירוג גבוה")}</option>
+                  <option value="reviews">{t("הכי הרבה ביקורות")}</option>
                 </Select>
               </label>
-              <Segmented label="תצוגה" value={view} onChange={setView} options={[{ value: "list", label: "רשימה" }, { value: "map", label: "מפה" }]} />
+              <Segmented label={t("תצוגה")} value={view} onChange={setView} options={[{ value: "list", label: t("רשימה") }, { value: "map", label: t("מפה") }]} />
             </div>
           </div>
 
           {regionSel && (
             <div className="mt-3 flex flex-wrap gap-2">
               <button type="button" onClick={() => setRegionSel("")} className="flex min-h-9 items-center gap-1 rounded-full bg-accent-soft px-3 text-sm font-semibold text-accent-ink">
-                אזור: {regionSel}
-                <X aria-label="הסרת סינון אזור" className="size-4" />
+                {t("אזור: {name}", { name: t(regionSel) })}
+                <X aria-label={t("הסרת סינון אזור")} className="size-4" />
               </button>
             </div>
           )}
@@ -191,10 +196,10 @@ export function SearchView({ operators, activeCategories }: { operators: Operato
             </Card>
           ) : results.length === 0 ? (
             <Card className="mt-5 flex flex-col items-center gap-3 px-6 py-14 text-center">
-              <p className="text-lg font-bold">אין מפעילים שמתאימים לכל הסינונים</p>
-              <p className="max-w-sm text-[15px] text-muted">נסו להרחיב את טווח המחיר, להוסיף אזור או לבטל את הסינון לפי זמינות.</p>
+              <p className="text-lg font-bold">{t("אין מפעילים שמתאימים לכל הסינונים")}</p>
+              <p className="max-w-sm text-[15px] text-muted">{t("נסו להרחיב את טווח המחיר, להוסיף אזור או לבטל את הסינון לפי זמינות.")}</p>
               <Button variant="secondary" onClick={() => { resetFilters(); setRegionSel(""); }}>
-                ניקוי כל הסינונים
+                {t("ניקוי כל הסינונים")}
               </Button>
             </Card>
           ) : (
@@ -208,7 +213,7 @@ export function SearchView({ operators, activeCategories }: { operators: Operato
           {view === "list" && visible < results.length && (
             <div className="mt-5 flex justify-center">
               <Button variant="secondary" onClick={() => setVisible((v) => v + 6)}>
-                הצגת עוד מפעילים
+                {t("הצגת עוד מפעילים")}
               </Button>
             </div>
           )}
@@ -220,12 +225,12 @@ export function SearchView({ operators, activeCategories }: { operators: Operato
         <div className="fixed inset-x-0 bottom-16 z-30 px-4 md:bottom-6">
           <div className="animate-rise mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 rounded-2xl bg-contrast px-4 py-3 text-on-contrast shadow-float">
             <p className="text-[15px]">
-              <span className="font-bold">{compare.length} מפעילים נבחרו להשוואה:</span>{" "}
+              <span className="font-bold">{t("{n} מפעילים נבחרו להשוואה:", { n: compare.length })}</span>{" "}
               <span className="opacity-80">{compare.map((s) => operators.find((o) => o.slug === s)?.name).filter(Boolean).join(", ")}</span>
             </p>
             <div className="flex items-center gap-2">
               <button type="button" onClick={clearCompare} className="min-h-10 rounded-xl px-3 text-sm font-semibold opacity-80 hover:opacity-100">
-                ניקוי
+                {t("ניקוי")}
               </button>
               <button
                 type="button"
@@ -234,7 +239,7 @@ export function SearchView({ operators, activeCategories }: { operators: Operato
                 className="flex min-h-10 items-center gap-2 rounded-xl bg-card px-4 text-sm font-bold text-ink disabled:opacity-50"
               >
                 <Scale aria-hidden className="size-4" />
-                השוואה זה לצד זה
+                {t("השוואה זה לצד זה")}
               </button>
             </div>
           </div>
@@ -244,26 +249,28 @@ export function SearchView({ operators, activeCategories }: { operators: Operato
       <Sheet
         open={filtersOpen}
         onClose={() => setFiltersOpen(false)}
-        title="סינון"
+        title={t("סינון")}
         footer={
           <Button className="w-full" onClick={() => setFiltersOpen(false)}>
-            הצגת {results.length} תוצאות
+            {t("הצגת {n} תוצאות", { n: results.length })}
           </Button>
         }
       >
         <div className="mb-5">
-          <p className="mb-2 font-bold">אזור</p>
-          <Select aria-label="אזור" value={regionSel} onChange={(e) => setRegionSel(e.target.value)}>
-            <option value="">כל האזורים</option>
+          <p className="mb-2 font-bold">{t("אזור")}</p>
+          <Select aria-label={t("אזור")} value={regionSel} onChange={(e) => setRegionSel(e.target.value)}>
+            <option value="">{t("כל האזורים")}</option>
             {regions.map((r) => (
-              <option key={r}>{r}</option>
+              <option key={r} value={r}>
+                {t(r)}
+              </option>
             ))}
           </Select>
         </div>
         {filterPanel}
       </Sheet>
 
-      <Sheet open={compareOpen} onClose={() => setCompareOpen(false)} title="השוואת מפעילים" wide>
+      <Sheet open={compareOpen} onClose={() => setCompareOpen(false)} title={t("השוואת מפעילים")} wide>
         <CompareTable operators={operators} slugs={compare} date={date} />
       </Sheet>
     </>
@@ -271,6 +278,7 @@ export function SearchView({ operators, activeCategories }: { operators: Operato
 }
 
 function ResultRow({ op, date, compared, onCompare }: { op: Operator; date: string; compared: boolean; onCompare: () => void }) {
+  const t = useT();
   const pkg = op.packages.find((p) => p.popular) ?? op.packages[0];
   const available = availableOn(op, date);
   return (
@@ -279,12 +287,12 @@ function ResultRow({ op, date, compared, onCompare }: { op: Operator; date: stri
         <OperatorMedia category={op.category} src={op.photos[0]} className="aspect-[16/9] rounded-xl sm:aspect-auto sm:min-h-36" />
         <div className="flex min-w-0 flex-col gap-1.5 px-1 sm:px-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
-            {op.sponsored && <Badge className="bg-sunken text-ink">ממומן</Badge>}
-            <span className="text-muted">{categoryById[op.category].name}</span>
+            {op.sponsored && <Badge className="bg-sunken text-ink">{t("ממומן")}</Badge>}
+            <span className="text-muted">{t(categoryById[op.category].name)}</span>
             {op.verified && (
               <span className="inline-flex items-center gap-1 font-semibold text-success">
                 <BadgeCheck aria-hidden className="size-4" />
-                מפעיל מאומת
+                {t("מפעיל מאומת")}
               </span>
             )}
           </div>
@@ -295,29 +303,29 @@ function ResultRow({ op, date, compared, onCompare }: { op: Operator; date: stri
           </h2>
           <Rating value={op.rating} count={op.reviewsCount} />
           <p className="text-sm text-muted">
-            גילאי {op.ageMin}–{op.ageMax} · {op.regionLabel} · {op.durationLabel}
+            {[t("גילאי {min}–{max}", { min: op.ageMin, max: op.ageMax }), t.regions(op), t.opDuration(op)].filter(Boolean).join(" · ")}
           </p>
-          <p className="text-sm text-muted">כלול: {op.includes}</p>
+          <p className="text-sm text-muted">{t("כלול: {list}", { list: op.includes })}</p>
           {available && (
             <p className="mt-1">
               <Badge tone="success">
                 <Clock aria-hidden className="size-3.5" />
-                פנוי ב־{shortDate(date)} · {availabilityWindow(op)}
+                {t("פנוי ב־{date}", { date: t.shortDate(date) })} · {availabilityWindow(op)}
               </Badge>
             </p>
           )}
         </div>
         <div className="flex flex-col justify-between gap-3 border-line px-1 sm:border-s sm:ps-4">
           <div className="flex items-baseline justify-between gap-2 sm:block">
-            <p className="text-[13px] text-muted">החל מ־</p>
-            <p className="text-2xl font-extrabold tabular">{money(priceFrom(op))}</p>
-            <p className="text-[13px] text-muted">{pkg.maxKids ? `עד ${pkg.maxKids} ילדים` : "ללא הגבלת ילדים"}</p>
+            <p className="text-[13px] text-muted">{t("החל מ־")}</p>
+            <p className="text-2xl font-extrabold tabular">{t.money(priceFrom(op))}</p>
+            <p className="text-[13px] text-muted">{pkg.maxKids ? t("עד {n} ילדים", { n: pkg.maxKids }) : t("ללא הגבלת ילדים")}</p>
           </div>
           <div className="flex flex-col gap-1">
             <ButtonLink href={`/operators/${op.slug}?date=${date}`} className="w-full">
-              לכרטיס המפעיל
+              {t("לכרטיס המפעיל")}
             </ButtonLink>
-            <Checkbox label="הוספה להשוואה" checked={compared} onChange={onCompare} className="justify-center text-sm" />
+            <Checkbox label={t("הוספה להשוואה")} checked={compared} onChange={onCompare} className="justify-center text-sm" />
           </div>
         </div>
       </article>
@@ -326,73 +334,74 @@ function ResultRow({ op, date, compared, onCompare }: { op: Operator; date: stri
 }
 
 function FilterPanel({ f, setF, onReset, cats }: { f: Filters; setF: (f: Filters) => void; onReset: () => void; cats: CategoryId[] }) {
+  const t = useT();
   const [moreCats, setMoreCats] = useState(false);
   const categories = cats.length ? allCategories.filter((c) => cats.includes(c.id)) : allCategories;
   const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-bold">סינון</h2>
+        <h2 className="text-lg font-bold">{t("סינון")}</h2>
         <Button variant="link" size="sm" onClick={onReset}>
-          ניקוי הכול
+          {t("ניקוי הכול")}
         </Button>
       </div>
       <div className="rounded-xl bg-accent-soft px-3">
-        <Checkbox label={<span className="font-semibold text-accent-ink">רק מפעילים פנויים בתאריך שלי</span>} checked={f.onlyAvailable} onChange={() => setF({ ...f, onlyAvailable: !f.onlyAvailable })} />
+        <Checkbox label={<span className="font-semibold text-accent-ink">{t("רק מפעילים פנויים בתאריך שלי")}</span>} checked={f.onlyAvailable} onChange={() => setF({ ...f, onlyAvailable: !f.onlyAvailable })} />
       </div>
       <fieldset>
-        <legend className="mb-1 font-bold">גיל הילדים</legend>
+        <legend className="mb-1 font-bold">{t("גיל הילדים")}</legend>
         {ageRanges.map((a) => (
-          <Checkbox key={a.id} label={a.label} checked={f.ages.includes(a.id)} onChange={() => setF({ ...f, ages: toggle(f.ages, a.id) })} />
+          <Checkbox key={a.id} label={t(a.label)} checked={f.ages.includes(a.id)} onChange={() => setF({ ...f, ages: toggle(f.ages, a.id) })} />
         ))}
       </fieldset>
       <fieldset>
-        <legend className="mb-2 font-bold">מחיר לחבילה</legend>
+        <legend className="mb-2 font-bold">{t("מחיר לחבילה")}</legend>
         <div className="grid grid-cols-2 gap-2">
           <label className="flex flex-col gap-1 text-[13px] text-muted">
-            מ־
-            <Input inputMode="numeric" placeholder="500 ₪" value={f.priceMin} onChange={(e) => setF({ ...f, priceMin: e.target.value.replace(/\D/g, "") })} />
+            {t("מ־")}
+            <Input inputMode="numeric" placeholder={t.money(500)} value={f.priceMin} onChange={(e) => setF({ ...f, priceMin: e.target.value.replace(/\D/g, "") })} />
           </label>
           <label className="flex flex-col gap-1 text-[13px] text-muted">
-            עד
-            <Input inputMode="numeric" placeholder="2,000 ₪" value={f.priceMax} onChange={(e) => setF({ ...f, priceMax: e.target.value.replace(/\D/g, "") })} />
+            {t("עד")}
+            <Input inputMode="numeric" placeholder={t.money(2000)} value={f.priceMax} onChange={(e) => setF({ ...f, priceMax: e.target.value.replace(/\D/g, "") })} />
           </label>
         </div>
       </fieldset>
       <fieldset>
-        <legend className="mb-1 font-bold">קטגוריה</legend>
+        <legend className="mb-1 font-bold">{t("קטגוריה")}</legend>
         {(moreCats ? categories : categories.slice(0, 5)).map((c) => (
-          <Checkbox key={c.id} label={c.name} checked={f.cats.includes(c.id)} onChange={() => setF({ ...f, cats: toggle(f.cats, c.id) })} />
+          <Checkbox key={c.id} label={t(c.name)} checked={f.cats.includes(c.id)} onChange={() => setF({ ...f, cats: toggle(f.cats, c.id) })} />
         ))}
         <Button variant="link" size="sm" onClick={() => setMoreCats((v) => !v)} aria-expanded={moreCats}>
-          {moreCats ? "פחות קטגוריות" : `עוד ${categories.length - 5} קטגוריות`}
+          {moreCats ? t("פחות קטגוריות") : t("עוד {n} קטגוריות", { n: categories.length - 5 })}
         </Button>
       </fieldset>
       <fieldset>
-        <legend className="mb-1 font-bold">איפה ההפעלה</legend>
+        <legend className="mb-1 font-bold">{t("איפה ההפעלה")}</legend>
         {locationTypes.map((l) => (
-          <Checkbox key={l.id} label={l.label} checked={f.locs.includes(l.id)} onChange={() => setF({ ...f, locs: toggle(f.locs, l.id) })} />
+          <Checkbox key={l.id} label={t(l.label)} checked={f.locs.includes(l.id)} onChange={() => setF({ ...f, locs: toggle(f.locs, l.id) })} />
         ))}
       </fieldset>
       <fieldset>
-        <legend className="mb-1 font-bold">משך ההפעלה</legend>
+        <legend className="mb-1 font-bold">{t("משך ההפעלה")}</legend>
         {[
           ["any", "כל משך"],
           ["short", "עד שעה"],
           ["mid", "שעה עד שעתיים"],
           ["long", "מעל שעתיים"],
         ].map(([v, l]) => (
-          <Radio key={v} name="duration" label={l} checked={f.duration === v} onChange={() => setF({ ...f, duration: v as Filters["duration"] })} />
+          <Radio key={v} name="duration" label={t(l)} checked={f.duration === v} onChange={() => setF({ ...f, duration: v as Filters["duration"] })} />
         ))}
       </fieldset>
       <fieldset>
-        <legend className="mb-1 font-bold">דירוג</legend>
+        <legend className="mb-1 font-bold">{t("דירוג")}</legend>
         {[
           ["4.5", "4.5 ומעלה"],
           ["4", "4 ומעלה"],
           ["any", "הכול"],
         ].map(([v, l]) => (
-          <Radio key={v} name="rating" label={l} checked={f.rating === v} onChange={() => setF({ ...f, rating: v as Filters["rating"] })} />
+          <Radio key={v} name="rating" label={t(l)} checked={f.rating === v} onChange={() => setF({ ...f, rating: v as Filters["rating"] })} />
         ))}
       </fieldset>
     </div>
@@ -447,8 +456,9 @@ function MapFrame({ children }: { children: React.ReactNode }) {
 const at = (r: string) => ({ left: `${(pinPos[r].x / MAP_W) * 100}%`, top: `${(pinPos[r].y / MAP_H) * 100}%` });
 
 function MiniMap({ results }: { results: Operator[] }) {
+  const t = useT();
   return (
-    <div className="relative h-44 bg-[var(--sea)] py-3" aria-label={`מפה: ${results.length} תוצאות`} role="img">
+    <div className="relative h-44 bg-[var(--sea)] py-3" aria-label={t("מפה: {n} תוצאות", { n: results.length })} role="img">
       <MapFrame>
         <IsraelShape strokeWidth={0.5} id="land-mini" />
         {regions.map((r) => {
@@ -459,17 +469,18 @@ function MiniMap({ results }: { results: Operator[] }) {
       </MapFrame>
       <span className="absolute top-3 start-3 flex items-center gap-1 rounded-full bg-card px-2.5 py-0.5 text-[13px] font-semibold">
         <MapPin aria-hidden className="size-3.5" />
-        מפה
+        {t("מפה")}
       </span>
     </div>
   );
 }
 
 function BigMap({ results, region, onRegion }: { results: Operator[]; region: string; onRegion: (r: string) => void }) {
+  const t = useT();
   return (
     <div className="grid md:grid-cols-[1fr_280px]">
       <div className="relative h-[560px] overflow-hidden bg-[var(--sea)] py-6">
-        <span className="absolute top-[38%] left-4 text-[13px] font-medium text-subtle">הים התיכון</span>
+        <span className="absolute top-[38%] left-4 text-[13px] font-medium text-subtle">{t("הים התיכון")}</span>
         <MapFrame>
           <IsraelShape strokeWidth={0.25} id="land-big" />
           {regions.map((r) => {
@@ -479,13 +490,13 @@ function BigMap({ results, region, onRegion }: { results: Operator[]; region: st
             const dot = <span aria-hidden className={cx("size-3 shrink-0 rounded-full ring-3 ring-card", n || active ? "bg-accent" : "bg-subtle")} />;
             const label = (
               <span
-                dir="rtl"
+                dir={t.dir}
                 className={cx(
                   "flex min-h-9 items-center whitespace-nowrap rounded-full px-3 text-[13px] font-bold shadow-card transition-colors",
                   active ? "bg-accent text-white" : n ? "bg-card text-ink group-hover:bg-accent-soft" : "bg-card/70 text-subtle",
                 )}
               >
-                {r} · <span className="tabular ms-1">{n}</span>
+                {t(r)} · <span className="tabular ms-1">{n}</span>
               </span>
             );
             return (
@@ -495,7 +506,7 @@ function BigMap({ results, region, onRegion }: { results: Operator[]; region: st
                 dir="ltr"
                 onClick={() => onRegion(active ? "" : r)}
                 aria-pressed={active}
-                aria-label={`${r}: ${n} מפעילים`}
+                aria-label={t("{region}: {n} מפעילים", { region: t(r), n })}
                 className={cx("group absolute z-10 flex items-center gap-1.5", active && "z-20")}
                 style={{ ...at(r), transform: west ? "translate(calc(-100% + 6px), -50%)" : "translate(-6px, -50%)" }}
               >
@@ -512,9 +523,9 @@ function BigMap({ results, region, onRegion }: { results: Operator[]; region: st
               <OperatorMedia category={o.category} src={o.logo ?? o.photos[0]} className="size-12 shrink-0 rounded-lg" iconClassName="size-5" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-bold">{o.name}</span>
-                <span className="block truncate text-[13px] text-muted">{o.regionLabel}</span>
+                <span className="block truncate text-[13px] text-muted">{t.regions(o)}</span>
               </span>
-              <span className="text-sm font-bold tabular">{money(priceFrom(o))}</span>
+              <span className="text-sm font-bold tabular">{t.money(priceFrom(o))}</span>
             </Link>
           </li>
         ))}
@@ -524,22 +535,23 @@ function BigMap({ results, region, onRegion }: { results: Operator[]; region: st
 }
 
 function CompareTable({ operators, slugs, date }: { operators: Operator[]; slugs: string[]; date: string }) {
+  const t = useT();
   const ops = slugs.map((s) => operators.find((o) => o.slug === s)).filter(Boolean) as Operator[];
   const rows: { label: string; render: (o: Operator) => React.ReactNode }[] = [
-    { label: "מחיר החל מ", render: (o) => <strong className="tabular">{money(priceFrom(o))}</strong> },
-    { label: "דירוג", render: (o) => (
+    { label: t("מחיר החל מ"), render: (o) => <strong className="tabular">{t.money(priceFrom(o))}</strong> },
+    { label: t("דירוג"), render: (o) => (
       <span className="inline-flex items-center gap-1">
         <Star aria-hidden className="size-4 fill-star text-star" />
         <span className="tabular">{o.rating.toFixed(1)}</span>
         <span className="text-muted">({o.reviewsCount})</span>
       </span>
     ) },
-    { label: "גילאים", render: (o) => `${o.ageMin}–${o.ageMax}` },
-    { label: "משך", render: (o) => durationText(Math.min(...o.packages.map((p) => p.durationMin))) },
-    { label: "אזורי שירות", render: (o) => o.regionLabel },
-    { label: "מה כלול", render: (o) => o.includes },
-    { label: "פנוי ב־" + shortDate(date), render: (o) => (availableOn(o, date) ? <Badge tone="success">פנוי</Badge> : <Badge>לא פנוי</Badge>) },
-    { label: "ביטוח צד ג׳", render: (o) => (o.insured ? "בתוקף" : "—") },
+    { label: t("גילאים"), render: (o) => `${o.ageMin}–${o.ageMax}` },
+    { label: t("משך"), render: (o) => t.duration(Math.min(...o.packages.map((p) => p.durationMin))) },
+    { label: t("אזורי שירות"), render: (o) => t.regions(o) },
+    { label: t("מה כלול"), render: (o) => o.includes },
+    { label: t("פנוי ב־{date}", { date: t.shortDate(date) }), render: (o) => (availableOn(o, date) ? <Badge tone="success">{t("פנוי")}</Badge> : <Badge>{t("לא פנוי")}</Badge>) },
+    { label: t("ביטוח צד ג׳"), render: (o) => (o.insured ? t("בתוקף") : "—") },
   ];
   return (
     <div className="-mx-5 overflow-x-auto px-5">
@@ -573,7 +585,7 @@ function CompareTable({ operators, slugs, date }: { operators: Operator[]; slugs
             {ops.map((o) => (
               <td key={o.slug} className="p-2">
                 <ButtonLink href={`/operators/${o.slug}?date=${date}`} size="sm" className="w-full">
-                  לכרטיס
+                  {t("לכרטיס")}
                 </ButtonLink>
               </td>
             ))}

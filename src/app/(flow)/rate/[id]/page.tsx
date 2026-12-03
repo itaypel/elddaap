@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
+import { getT } from "@/lib/i18n/server";
 import { getBooking, getUser } from "@/lib/db";
 import { RateView } from "./rate-view";
 
-export const metadata: Metadata = { title: "דירוג ההפעלה", robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("דירוג ההפעלה"), robots: { index: false } };
+}
 
 export default async function RatePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

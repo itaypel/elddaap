@@ -16,7 +16,7 @@ export function downloadCsv(filename: string, rows: (string | number)[][]) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-const monthNames = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"];
+const monthNames = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"]; // he-only: CSV labels and server text; screens use t.month
 export const monthLabel = (ym: string) => `${monthNames[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
 
 export type IncomeRow = { month: string; label: string; completed: number; gross: number; commission: number; net: number; transfer: "done" | "scheduled" };
@@ -62,6 +62,7 @@ export const insuranceSoon = (until: string) => {
   return end.getTime() - Date.now() < 30 * 864e5;
 };
 
+/** Returns a Hebrew key; screens pass it through t(). */
 export const greeting = () => {
   const h = new Date().getHours();
   if (h < 5) return "לילה טוב";

@@ -6,8 +6,10 @@ import type { AdminData } from "@/lib/db";
 import { saveSettings, setCategoryActive } from "@/app/actions";
 import { useAction } from "@/components/use-action";
 import { Button, Card, CardHeader, Checkbox, Input, PageTitle } from "@/components/ui";
+import { useT } from "@/lib/i18n/client";
 
 export function SettingsView({ operators, categories, settings }: Pick<AdminData, "operators" | "categories" | "settings">) {
+  const t = useT();
   const [run, pending] = useAction();
   const [catActive, setCatActive] = useState<Record<string, boolean>>(Object.fromEntries(categories.map((c) => [c.id, c.active])));
   const [rules, setRules] = useState({
@@ -23,11 +25,11 @@ export function SettingsView({ operators, categories, settings }: Pick<AdminData
 
   return (
     <>
-      <PageTitle title="עמלות והגדרות" />
+      <PageTitle title={t("עמלות והגדרות")} />
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2 lg:items-start">
         <Card className="p-5">
-          <CardHeader title="עמלות וכללי הזמנה" />
+          <CardHeader title={t("עמלות וכללי הזמנה")} />
           <ul className="mt-3 divide-y divide-line">
             {(
               [
@@ -38,15 +40,15 @@ export function SettingsView({ operators, categories, settings }: Pick<AdminData
                 ["payout", "יום ההעברה למפעילים", "פעם בחודש, על הזמנות שהושלמו", "לחודש"],
                 ["pro", "מחיר מסלול מתקדם", "לחודש, כולל מע״מ", "₪"],
               ] as const
-            ).map(([k, t, d, unit]) => (
+            ).map(([k, title, d, unit]) => (
               <li key={k} className="flex items-center justify-between gap-4 py-3">
                 <label htmlFor={`rule-${k}`}>
-                  <span className="block font-bold">{t}</span>
-                  <span className="block text-[13px] text-muted">{d}</span>
+                  <span className="block font-bold">{t(title)}</span>
+                  <span className="block text-[13px] text-muted">{t(d)}</span>
                 </label>
                 <span className="flex items-center gap-2">
                   <Input id={`rule-${k}`} inputMode="numeric" value={rules[k]} onChange={(e) => setRules({ ...rules, [k]: e.target.value.replace(/\D/g, "") })} className="w-20 text-center tabular" />
-                  <span className="w-14 text-sm text-muted">{unit}</span>
+                  <span className="w-14 text-sm text-muted">{t(unit)}</span>
                 </span>
               </li>
             ))}
@@ -55,8 +57,8 @@ export function SettingsView({ operators, categories, settings }: Pick<AdminData
             className="mt-1"
             label={
               <>
-                <span className="font-bold">חסימת הזמנות חופפות</span>
-                <span className="block text-[13px] text-muted">כשמפעיל מאשר, בקשות חופפות מקבלות הצעה למועד אחר</span>
+                <span className="font-bold">{t("חסימת הזמנות חופפות")}</span>
+                <span className="block text-[13px] text-muted">{t("כשמפעיל מאשר, בקשות חופפות מקבלות הצעה למועד אחר")}</span>
               </>
             }
             checked={rules.autoClose}
@@ -77,32 +79,32 @@ export function SettingsView({ operators, categories, settings }: Pick<AdminData
                     proPrice: Number(rules.pro) || 0,
                     blockOverlaps: rules.autoClose,
                   }),
-                { success: "הכללים נשמרו" },
+                { success: t("הכללים נשמרו") },
               )
             }
           >
-            שמירת כללים
+            {t("שמירת כללים")}
           </Button>
         </Card>
 
         <Card className="p-5">
-          <CardHeader title="קטגוריות" sub="קטגוריה לא פעילה לא מופיעה בחיפוש. משיקים עם המובילות ופותחים עוד לפי הביקוש." />
+          <CardHeader title={t("קטגוריות")} sub={t("קטגוריה לא פעילה לא מופיעה בחיפוש. משיקים עם המובילות ופותחים עוד לפי הביקוש.")} />
           <ul className="mt-3 divide-y divide-line">
             {categories.map((c) => {
               const on = catActive[c.id] ?? true;
               return (
                 <li key={c.id} className="flex items-center gap-3 py-1">
                   <GripVertical aria-hidden className="size-4 text-subtle" />
-                  <span className="flex-1 font-bold">{c.name}</span>
-                  <span className="text-sm text-muted tabular">{opCount(c.id) === 1 ? "מפעיל אחד" : `${opCount(c.id)} מפעילים`}</span>
+                  <span className="flex-1 font-bold">{t(c.name)}</span>
+                  <span className="text-sm text-muted tabular">{opCount(c.id) === 1 ? t("מפעיל אחד") : t("{n} מפעילים", { n: opCount(c.id) })}</span>
                   <Checkbox
-                    label="פעילה"
+                    label={t("פעילה")}
                     checked={on}
                     onChange={() => {
                       setCatActive((x) => ({ ...x, [c.id]: !on }));
-                      run(() => setCategoryActive(c.id, !on), { success: on ? `${c.name} הוסתרה מהחיפוש` : `${c.name} פעילה בחיפוש`, tone: "neutral" });
+                      run(() => setCategoryActive(c.id, !on), { success: t(on ? "{name} הוסתרה מהחיפוש" : "{name} פעילה בחיפוש", { name: t(c.name) }), tone: "neutral" });
                     }}
-                    aria-label={`${c.name}: ${on ? "פעילה" : "לא פעילה"}`}
+                    aria-label={`${t(c.name)}: ${t(on ? "פעילה" : "לא פעילה")}`}
                   />
                 </li>
               );

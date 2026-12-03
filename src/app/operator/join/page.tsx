@@ -1,12 +1,16 @@
 import type { Metadata } from "next";
+import { getT } from "@/lib/i18n/server";
 import { redirect } from "next/navigation";
 import { getMyOperator, getProfile, getUser } from "@/lib/db";
 import { JoinView } from "./join-view";
 
-export const metadata: Metadata = {
-  title: "הצטרפות כמפעיל",
-  description: "הצטרפות חינם. יומן זמינות, ניהול הזמנות ותשלומים במקום אחד. משלמים עמלה רק על הזמנה שהושלמה.",
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return {
+  title: t("הצטרפות כמפעיל"),
+  description: t("הצטרפות חינם. יומן זמינות, ניהול הזמנות ותשלומים במקום אחד. משלמים עמלה רק על הזמנה שהושלמה."),
 };
+}
 
 export default async function JoinPage() {
   if (await getMyOperator()) redirect("/operator");

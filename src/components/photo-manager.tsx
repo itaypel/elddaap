@@ -6,16 +6,18 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { MAX_PHOTOS, PHOTO_BUCKET, photoPath, photoUrl, prepareImage, randomName } from "@/lib/photos";
 import { useStore } from "@/lib/store";
 import { cx } from "./ui";
+import { useT } from "@/lib/i18n/client";
+import type { T } from "@/lib/i18n/translate";
 
 export type PhotoSet = { logo: string | null; photos: string[] };
 
 /** Uploads one image to the caller's folder in the public photos bucket. Returns its public URL. */
-export async function uploadPhoto(uid: string, file: File, kind: "logo" | "gallery"): Promise<{ url: string } | { error: string }> {
-  const prepared = await prepareImage(file, kind === "logo" ? 512 : 1600);
+export async function uploadPhoto(uid: string, file: File, kind: "logo" | "gallery", t: T): Promise<{ url: string } | { error: string }> {
+  const prepared = await prepareImage(file, t, kind === "logo" ? 512 : 1600);
   if ("error" in prepared) return prepared;
   const path = `${uid}/${randomName(kind, prepared.ext)}`;
   const { error } = await supabaseBrowser().storage.from(PHOTO_BUCKET).upload(path, prepared.blob, { contentType: prepared.blob.type || `image/${prepared.ext}`, cacheControl: "31536000" });
-  if (error) return { error: `${file.name}: ההעלאה נכשלה. נסו שוב.` };
+  if (error) return { error: t("{name}: ההעלאה נכשלה. נסו שוב.", { name: file.name }) };
   return { url: photoUrl(path) };
 }
 
@@ -42,6 +44,7 @@ export function PhotoManager({
   galleryId?: string;
   error?: React.ReactNode;
 }) {
+  const t = useT();
   const toast = useStore((s) => s.toast);
   const [busy, setBusy] = useState<"logo" | "gallery" | null>(null);
 
@@ -57,7 +60,7 @@ export function PhotoManager({
   const addLogo = async (file: File | undefined) => {
     if (!file) return;
     setBusy("logo");
-    const res = await uploadPhoto(uid, file, "logo");
+    const res = await uploadPhoto(uid, file, "logo", t);
     setBusy(null);
     if ("error" in res) return toast(res.error, "danger");
     if (!(await commit({ ...value, logo: res.url }))) void removeObjects(uid, [res.url]);
@@ -66,15 +69,15 @@ export function PhotoManager({
   const addPhotos = async (list: FileList | null) => {
     const files = Array.from(list ?? []).slice(0, MAX_PHOTOS - value.photos.length);
     if (!files.length) {
-      if (list?.length) toast(`אפשר עד ${MAX_PHOTOS} תמונות.`, "danger");
+      if (list?.length) toast(t("אפשר עד {max} תמונות.", { max: MAX_PHOTOS }), "danger");
       return;
     }
     setBusy("gallery");
-    const results = await Promise.all(files.map((f) => uploadPhoto(uid, f, "gallery")));
+    const results = await Promise.all(files.map((f) => uploadPhoto(uid, f, "gallery", t)));
     setBusy(null);
     const added = results.flatMap((r) => ("url" in r ? [r.url] : []));
     results.forEach((r) => "error" in r && toast(r.error, "danger"));
-    if ((list?.length ?? 0) > files.length) toast(`נוספו ${files.length} תמונות. אפשר עד ${MAX_PHOTOS}.`, "neutral");
+    if ((list?.length ?? 0) > files.length) toast(t("נוספו {n} תמונות. אפשר עד {max}.", { n: files.length, max: MAX_PHOTOS }), "neutral");
     if (added.length && !(await commit({ ...value, photos: [...value.photos, ...added] }))) void removeObjects(uid, added);
   };
 
@@ -93,18 +96,18 @@ export function PhotoManager({
         <div className="grid size-24 shrink-0 place-items-center overflow-hidden rounded-2xl border border-line bg-sunken">
           {value.logo ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={value.logo} alt="הלוגו של העסק" className="size-full object-cover" />
+            <img src={value.logo} alt={t("הלוגו של העסק")} className="size-full object-cover" />
           ) : (
             <UserRound aria-hidden className="size-9 text-subtle" />
           )}
         </div>
         <div className="flex flex-col gap-2">
-          <p className="font-bold">לוגו או תמונת פרופיל</p>
-          <p className="text-[13px] text-muted">תמונה מרובעת נראית הכי טוב. מופיעה ליד שם העסק.</p>
+          <p className="font-bold">{t("לוגו או תמונת פרופיל")}</p>
+          <p className="text-[13px] text-muted">{t("תמונה מרובעת נראית הכי טוב. מופיעה ליד שם העסק.")}</p>
           <div className="flex flex-wrap gap-2">
             <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-line-strong px-4 text-sm font-semibold hover:bg-sunken has-focus-visible:ring-3 has-focus-visible:ring-accent/40">
               {busy === "logo" ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <ImagePlus aria-hidden className="size-4" />}
-              {value.logo ? "החלפה" : "העלאת לוגו"}
+              {t(value.logo ? "החלפה" : "העלאת לוגו")}
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp,image/gif,image/*"
@@ -119,7 +122,7 @@ export function PhotoManager({
             {value.logo && (
               <button type="button" onClick={() => void commit({ ...value, logo: null })} className="flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-danger hover:bg-danger-soft">
                 <Trash2 aria-hidden className="size-4" />
-                הסרה
+                {t("הסרה")}
               </button>
             )}
           </div>
@@ -128,26 +131,26 @@ export function PhotoManager({
 
       <div>
         <p className="font-bold">
-          תמונות מהפעילות <span className="text-[13px] font-semibold text-muted">· {value.photos.length}/{MAX_PHOTOS}</span>
+          {t("תמונות מהפעילות")} <span className="text-[13px] font-semibold text-muted">· {value.photos.length}/{MAX_PHOTOS}</span>
         </p>
-        <p className="text-[13px] text-muted">לפחות תמונה אחת. התמונה הראשונה היא התמונה הראשית בכרטיס ובדף העסק. JPG, PNG או WebP, עד 5MB לתמונה.</p>
+        <p className="text-[13px] text-muted">{t("לפחות תמונה אחת. התמונה הראשונה היא התמונה הראשית בכרטיס ובדף העסק. JPG, PNG או WebP, עד 5MB לתמונה.")}</p>
         <ul id={galleryId} tabIndex={-1} className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {value.photos.map((url, i) => (
             <li key={url} className="flex flex-col gap-1">
               <div className="relative overflow-hidden rounded-xl border border-line bg-sunken">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={url} alt={`תמונה ${i + 1}`} className="aspect-[4/3] w-full object-cover" />
-                {i === 0 && <span className="absolute top-2 start-2 rounded-md bg-card px-1.5 py-0.5 text-[12px] font-bold text-ink">ראשית</span>}
+                <img src={url} alt={t("תמונה {n}", { n: i + 1 })} className="aspect-[4/3] w-full object-cover" />
+                {i === 0 && <span className="absolute top-2 start-2 rounded-md bg-card px-1.5 py-0.5 text-[12px] font-bold text-ink">{t("ראשית")}</span>}
               </div>
               <div className="flex items-center justify-between">
                 <div className="flex">
                   {i > 0 && (
                     <>
-                      <button type="button" onClick={() => move(i, 0)} className="grid size-11 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-accent-ink" aria-label={`הגדרת תמונה ${i + 1} כראשית`} title="הגדרה כראשית">
+                      <button type="button" onClick={() => move(i, 0)} className="grid size-11 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-accent-ink" aria-label={t("הגדרת תמונה {n} כראשית", { n: i + 1 })} title={t("הגדרה כראשית")}>
                         <Star aria-hidden className="size-4" />
                       </button>
-                      <button type="button" onClick={() => move(i, i - 1)} className="grid size-11 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink" aria-label={`הזזת תמונה ${i + 1} מקום אחד קדימה`} title="הזזה קדימה">
-                        <ArrowRight aria-hidden className="size-4" />
+                      <button type="button" onClick={() => move(i, i - 1)} className="grid size-11 place-items-center rounded-lg text-muted hover:bg-sunken hover:text-ink" aria-label={t("הזזת תמונה {n} מקום אחד קדימה", { n: i + 1 })} title={t("הזזה קדימה")}>
+                        <ArrowRight aria-hidden className="size-4 ltr:-scale-x-100" />
                       </button>
                     </>
                   )}
@@ -156,8 +159,8 @@ export function PhotoManager({
                   type="button"
                   onClick={() => void commit({ ...value, photos: value.photos.filter((u) => u !== url) })}
                   className="grid size-11 place-items-center rounded-lg text-muted hover:bg-danger-soft hover:text-danger"
-                  aria-label={`מחיקת תמונה ${i + 1}`}
-                  title="מחיקה"
+                  aria-label={t("מחיקת תמונה {n}", { n: i + 1 })}
+                  title={t("מחיקה")}
                 >
                   <Trash2 aria-hidden className="size-4" />
                 </button>
@@ -174,7 +177,7 @@ export function PhotoManager({
               >
                 <span className="flex flex-col items-center gap-1">
                   {busy === "gallery" ? <Loader2 aria-hidden className="size-5 animate-spin" /> : <ImagePlus aria-hidden className="size-5" />}
-                  {busy === "gallery" ? "מעלים…" : "הוספת תמונות"}
+                  {t(busy === "gallery" ? "מעלים…" : "הוספת תמונות")}
                 </span>
                 <input
                   type="file"
@@ -192,7 +195,7 @@ export function PhotoManager({
           )}
         </ul>
         {error}
-        <p className="mt-3 text-[13px] text-muted">מעלים רק תמונות שיש עליהן הסכמה של ההורים או המוסד לפרסום ילדים מזוהים. תמונות עוברות בדיקה של הצוות.</p>
+        <p className="mt-3 text-[13px] text-muted">{t("מעלים רק תמונות שיש עליהן הסכמה של ההורים או המוסד לפרסום ילדים מזוהים. תמונות עוברות בדיקה של הצוות.")}</p>
       </div>
     </div>
   );

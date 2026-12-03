@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -8,6 +9,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { supabaseConfigured } from "@/lib/supabase/env";
 import { useStore } from "@/lib/store";
 import { Button, Card, Field, Input, Tabs } from "@/components/ui";
+import { useT } from "@/lib/i18n/client";
 
 type Mode = "signin" | "signup";
 
@@ -29,7 +31,7 @@ const reasons: Record<string, { icon: typeof Store; text: string }> = {
   admin: { icon: Shield, text: "כניסה למערכת הניהול" },
 };
 
-/** Supabase auth errors in plain Hebrew. */
+/** Supabase auth errors in plain words (Hebrew keys, translated where shown). */
 function explain(message: string) {
   const m = message.toLowerCase();
   if (m.includes("invalid login")) return "האימייל או הסיסמה לא נכונים.";
@@ -41,6 +43,7 @@ function explain(message: string) {
 }
 
 export function LoginView() {
+  const t = useT();
   const params = useSearchParams();
   const router = useRouter();
   const toast = useStore((s) => s.toast);
@@ -99,7 +102,7 @@ export function LoginView() {
           return setError("החשבון נוצר, אבל עדיין לא ניתן להיכנס אליו. נסו להיכנס בעוד רגע, ואם זה לא עובד פנו אלינו.");
         }
       }
-      toast(mode === "signin" ? "נכנסתם בהצלחה" : "החשבון נוצר. ברוכים הבאים!");
+      toast(t(mode === "signin" ? "נכנסתם בהצלחה" : "החשבון נוצר. ברוכים הבאים!"));
       router.push(safeNext);
       router.refresh();
     } finally {
@@ -110,77 +113,75 @@ export function LoginView() {
   return (
     <div className="mx-auto flex max-w-md flex-col px-4 pt-12 pb-10 sm:pt-16">
       <Card className="p-6 shadow-card sm:p-8">
-        <span aria-hidden className="grid size-12 place-items-center rounded-2xl bg-accent text-2xl font-extrabold text-white">
-          ה
-        </span>
-        <h1 className="mt-5 text-[28px] leading-tight font-extrabold tracking-tight">{adminOnly ? "כניסה לניהול הפעילו" : mode === "signup" ? "הרשמה ללקוחות" : "כניסה להפעילו"}</h1>
+        <Image src="/brand/allplay-icon-96.png" alt="" width={48} height={48} className="size-12" />
+        <h1 className="mt-5 text-[28px] leading-tight font-extrabold tracking-tight">{t(adminOnly ? "כניסה לניהול AllPlay" : mode === "signup" ? "הרשמה ללקוחות" : "כניסה ל־AllPlay")}</h1>
         <p className="mt-2 text-[15px] leading-relaxed text-muted">
           {mode === "signup" ? (
-            "חשבון להורים ולמוסדות: שולחים בקשות להפעלות ועוקבים אחרי ההזמנות."
+            t("חשבון להורים ולמוסדות: שולחים בקשות להפעלות ועוקבים אחרי ההזמנות.")
           ) : reason ? (
             <span className="flex items-center gap-2">
               <reason.icon aria-hidden className="size-4 shrink-0 text-accent-ink" />
-              {reason.text}
+              {t(reason.text)}
             </span>
           ) : (
-            "כדי לשלוח בקשות, לעקוב אחרי הזמנות או לנהל עסק כמפעיל."
+            t("כדי לשלוח בקשות, לעקוב אחרי הזמנות או לנהל עסק כמפעיל.")
           )}
         </p>
 
         {!supabaseConfigured ? (
-          <p className="mt-6 rounded-xl bg-warning-soft px-4 py-3 text-[15px] text-warning">הכניסה תיפתח ברגע שמסד הנתונים יחובר.</p>
+          <p className="mt-6 rounded-xl bg-warning-soft px-4 py-3 text-[15px] text-warning">{t("הכניסה תיפתח ברגע שמסד הנתונים יחובר.")}</p>
         ) : (
           <>
             {!adminOnly && (
               <Tabs
                 className="mt-6"
-                label="כניסה או הרשמה"
+                label={t("כניסה או הרשמה")}
                 value={mode}
                 onChange={(m) => {
                   setMode(m);
                   setError(null);
                 }}
                 tabs={[
-                  { value: "signin", label: "כניסה" },
-                  { value: "signup", label: "הרשמה" },
+                  { value: "signin", label: t("כניסה") },
+                  { value: "signup", label: t("הרשמה") },
                 ]}
               />
             )}
             {mode === "signup" && (
               <p className="mt-4 rounded-xl bg-sunken px-4 py-3 text-[14px] leading-relaxed text-muted">
-                יש לכם עסק של הפעלות?{" "}
+                {t("יש לכם עסק של הפעלות?")}{" "}
                 <Link href="/operator/join" className="font-semibold text-accent-ink hover:underline">
-                  הצטרפו כמפעילים
+                  {t("הצטרפו כמפעילים")}
                 </Link>
               </p>
             )}
             <form onSubmit={submit} noValidate className="mt-5 flex flex-col gap-4">
               {mode === "signup" && (
-                <Field label="שם מלא" htmlFor="l-name">
+                <Field label={t("שם מלא")} htmlFor="l-name">
                   <Input id="l-name" autoComplete="name" value={form.name} onChange={set("name")} />
                 </Field>
               )}
-              <Field label="שם משתמש" htmlFor="l-user" hint={mode === "signup" ? "באנגלית, למשל dana.levi" : undefined}>
-                <Input id="l-user" dir="ltr" className="text-end" autoComplete="username" autoCapitalize="none" spellCheck={false} value={form.user} onChange={set("user")} />
+              <Field label={t("שם משתמש")} htmlFor="l-user" hint={mode === "signup" ? t("באנגלית, למשל dana.levi") : undefined}>
+                <Input id="l-user" dir="ltr" className="rtl:text-end" autoComplete="username" autoCapitalize="none" spellCheck={false} value={form.user} onChange={set("user")} />
               </Field>
               {mode === "signup" && (
                 <>
-                  <Field label="אימייל" htmlFor="l-email" hint="לאישורי הזמנות ועדכונים">
-                    <Input id="l-email" type="email" dir="ltr" className="text-end" autoComplete="email" autoCapitalize="none" spellCheck={false} value={form.email} onChange={set("email")} />
+                  <Field label={t("אימייל")} htmlFor="l-email" hint={t("לאישורי הזמנות ועדכונים")}>
+                    <Input id="l-email" type="email" dir="ltr" className="rtl:text-end" autoComplete="email" autoCapitalize="none" spellCheck={false} value={form.email} onChange={set("email")} />
                   </Field>
-                  <Field label="טלפון נייד" htmlFor="l-phone" hint="למשל 050-1234567">
-                    <Input id="l-phone" type="tel" inputMode="tel" dir="ltr" className="text-end" autoComplete="tel" value={form.phone} onChange={set("phone")} />
+                  <Field label={t("טלפון נייד")} htmlFor="l-phone" hint={t("למשל 050-1234567")}>
+                    <Input id="l-phone" type="tel" inputMode="tel" dir="ltr" className="rtl:text-end" autoComplete="tel" value={form.phone} onChange={set("phone")} />
                   </Field>
                 </>
               )}
               {(
-                <Field label="סיסמה" htmlFor="l-password" hint={mode === "signup" ? "לפחות 8 תווים" : undefined}>
+                <Field label={t("סיסמה")} htmlFor="l-password" hint={mode === "signup" ? t("לפחות 8 תווים") : undefined}>
                   <div className="relative">
                     <Input
                       id="l-password"
                       type={show ? "text" : "password"}
                       dir="ltr"
-                      className="pe-12 text-end"
+                      className="ltr:pe-12 rtl:ps-12 rtl:text-end"
                       autoComplete={mode === "signup" ? "new-password" : "current-password"}
                       value={form.password}
                       onChange={set("password")}
@@ -189,7 +190,7 @@ export function LoginView() {
                       type="button"
                       onClick={() => setShow((v) => !v)}
                       className="absolute inset-y-0 end-0 grid w-11 place-items-center rounded-xl text-muted hover:text-ink"
-                      aria-label={show ? "הסתרת הסיסמה" : "הצגת הסיסמה"}
+                      aria-label={t(show ? "הסתרת הסיסמה" : "הצגת הסיסמה")}
                       aria-pressed={show}
                     >
                       {show ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
@@ -200,38 +201,38 @@ export function LoginView() {
 
               {error && (
                 <p role="alert" className="rounded-xl bg-danger-soft px-4 py-3 text-[15px] font-semibold text-danger">
-                  {error}
+                  {t(error)}
                 </p>
               )}
 
               <Button type="submit" size="lg" disabled={busy}>
                 {busy && <Loader2 aria-hidden className="size-5 animate-spin" />}
-                {mode === "signin" ? "כניסה" : "יצירת חשבון"}
+                {t(mode === "signin" ? "כניסה" : "יצירת חשבון")}
               </Button>
 
-              {mode === "signin" && <p className="text-center text-[13px] text-muted">שכחתם סיסמה? פנו למנהל האתר.</p>}
+              {mode === "signin" && <p className="text-center text-[13px] text-muted">{t("שכחתם סיסמה? פנו למנהל האתר.")}</p>}
             </form>
           </>
         )}
 
         {mode === "signup" && (
           <p className="mt-5 text-[13px] leading-relaxed text-muted">
-            בהרשמה אתם מסכימים ל
+            {t("בהרשמה אתם מסכימים ל")}
             <Link href="/info/terms" className="font-semibold text-accent-ink hover:underline">
-              תנאי השימוש
+              {t("תנאי השימוש")}
             </Link>{" "}
-            ול
+            {t("ול")}
             <Link href="/info/privacy" className="font-semibold text-accent-ink hover:underline">
-              מדיניות הפרטיות
+              {t("מדיניות הפרטיות")}
             </Link>
             .
           </p>
         )}
       </Card>
       <p className="mt-6 text-center text-sm text-muted">
-        מחפשים בלי להתחבר?{" "}
+        {t("מחפשים בלי להתחבר?")}{" "}
         <Link href="/search" className="font-semibold text-accent-ink hover:underline">
-          לחיפוש הפעלות
+          {t("לחיפוש הפעלות")}
         </Link>
       </p>
     </div>

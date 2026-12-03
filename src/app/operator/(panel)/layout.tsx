@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
+import { getT } from "@/lib/i18n/server";
 import { redirect } from "next/navigation";
 import { Hourglass, TriangleAlert } from "lucide-react";
 import { getMyOperator, getOperatorBookings } from "@/lib/db";
 import { OperatorSidebar, OperatorTabBar, OperatorTopBar } from "@/components/operator-chrome";
 
-export const metadata: Metadata = { title: { default: "אזור המפעילים", template: "%s · הפעילו למפעילים" }, robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: { default: t("אזור המפעילים"), template: `%s · ${t("AllPlay למפעילים")}` }, robots: { index: false } };
+}
 
 export default async function OperatorLayout({ children }: { children: React.ReactNode }) {
+  const t = await getT();
   const op = await getMyOperator();
   if (!op) redirect("/operator/join");
   const bookings = await getOperatorBookings(op.id);
@@ -22,7 +27,7 @@ export default async function OperatorLayout({ children }: { children: React.Rea
             <p role="status" className="mb-6 flex gap-3 rounded-2xl bg-accent-soft p-4 text-[15px] leading-relaxed text-accent-ink">
               <Hourglass aria-hidden className="mt-0.5 size-5 shrink-0" />
               <span>
-                <strong>הפרופיל בבדיקה.</strong> הצוות שלנו בודק את המסמכים, בדרך כלל תוך 2 ימי עסקים. בינתיים אפשר להשלים חבילות, תמונות ויומן.
+                <strong>{t("הפרופיל בבדיקה.")}</strong> {t("הצוות שלנו בודק את המסמכים, בדרך כלל תוך 2 ימי עסקים. בינתיים אפשר להשלים חבילות, תמונות ויומן.")}
               </span>
             </p>
           )}
@@ -30,7 +35,7 @@ export default async function OperatorLayout({ children }: { children: React.Rea
             <p role="alert" className="mb-6 flex gap-3 rounded-2xl bg-warning-soft p-4 text-[15px] leading-relaxed text-warning">
               <TriangleAlert aria-hidden className="mt-0.5 size-5 shrink-0" />
               <span>
-                <strong>{op.status === "rejected" ? "הפרופיל לא אושר." : "הפרופיל מושהה ולא מופיע בחיפוש."}</strong> {op.reviewNote ?? "פנו אלינו לפרטים."}
+                <strong>{t(op.status === "rejected" ? "הפרופיל לא אושר." : "הפרופיל מושהה ולא מופיע בחיפוש.")}</strong> {op.reviewNote ?? t("פנו אלינו לפרטים.")}
               </span>
             </p>
           )}

@@ -7,27 +7,32 @@ import { replyReview } from "@/app/actions";
 import { useAction } from "@/components/use-action";
 import { ReplySheet } from "@/components/reply-sheet";
 import { Button, Card, PageTitle, ScoreBar } from "@/components/ui";
+import { useT } from "@/lib/i18n/client";
 
 export function ReviewsView({ op }: { op: Operator }) {
+  const t = useT();
   const [run] = useAction();
   const [replies, setReplies] = useState<Record<string, string>>({});
   const [replyTo, setReplyTo] = useState<string | null>(null);
 
   return (
     <>
-      <PageTitle title="דירוגים" sub={op.reviewsCount ? `${op.rating.toFixed(1)} מתוך 5 · ${op.reviewsCount} ביקורות מאומתות` : "עוד אין ביקורות. הן יופיעו כאן אחרי האירועים הראשונים."} />
+      <PageTitle
+        title={t("דירוגים")}
+        sub={op.reviewsCount ? `${t("{v} מתוך 5", { v: op.rating.toFixed(1) })} · ${t("{n} ביקורות מאומתות", { n: op.reviewsCount })}` : t("עוד אין ביקורות. הן יופיעו כאן אחרי האירועים הראשונים.")}
+      />
       <div className="mt-6 grid gap-3 md:grid-cols-2">
         <Card className="flex flex-col gap-3 p-5">
-          <h2 className="font-bold">המפעיל</h2>
-          <ScoreBar label="דייקנות" value={op.sub.punctuality} />
-          <ScoreBar label="יחס ותקשורת" value={op.sub.communication} />
-          <ScoreBar label="עמידה במה שהובטח" value={op.sub.asPromised} />
+          <h2 className="font-bold">{t("המפעיל")}</h2>
+          <ScoreBar label={t("דייקנות")} value={op.sub.punctuality} />
+          <ScoreBar label={t("יחס ותקשורת")} value={op.sub.communication} />
+          <ScoreBar label={t("עמידה במה שהובטח")} value={op.sub.asPromised} />
         </Card>
         <Card className="flex flex-col gap-3 p-5">
-          <h2 className="font-bold">ההפעלה</h2>
-          <ScoreBar label="הנאת הילדים" value={op.sub.kidsFun} />
-          <ScoreBar label="התאמה לגיל" value={op.sub.ageFit} />
-          <ScoreBar label="תמורה למחיר" value={op.sub.value} />
+          <h2 className="font-bold">{t("ההפעלה")}</h2>
+          <ScoreBar label={t("הנאת הילדים")} value={op.sub.kidsFun} />
+          <ScoreBar label={t("התאמה לגיל")} value={op.sub.ageFit} />
+          <ScoreBar label={t("תמורה למחיר")} value={op.sub.value} />
         </Card>
       </div>
       <Card className="mt-4 p-5">
@@ -40,7 +45,7 @@ export function ReviewsView({ op }: { op: Operator }) {
                   <p className="flex flex-wrap items-center gap-2">
                     <span className="font-bold">{r.author}</span>
                     <span className="text-[13px] text-muted">
-                      {r.context} · {r.when}
+                      {r.context} · {t.monthYear(r.when)}
                     </span>
                   </p>
                   <span className="flex items-center gap-1 text-sm font-bold tabular">
@@ -51,12 +56,12 @@ export function ReviewsView({ op }: { op: Operator }) {
                 <p className="mt-2 text-[15px] leading-relaxed">{r.text}</p>
                 {reply ? (
                   <p className="mt-2 rounded-xl bg-sunken px-3 py-2 text-sm">
-                    <span className="font-bold">התגובה שלכם: </span>
+                    <span className="font-bold">{t("התגובה שלכם:")} </span>
                     {reply}
                   </p>
                 ) : (
                   <Button variant="secondary" size="sm" className="mt-2" onClick={() => setReplyTo(r.id)}>
-                    תגובה לביקורת
+                    {t("תגובה לביקורת")}
                   </Button>
                 )}
               </li>
@@ -72,7 +77,7 @@ export function ReviewsView({ op }: { op: Operator }) {
           setReplyTo(null);
           if (!id) return;
           setReplies((r) => ({ ...r, [id]: text }));
-          run(() => replyReview(id, text), { success: "התגובה פורסמה" });
+          run(() => replyReview(id, text), { success: t("התגובה פורסמה") });
         }}
       />
     </>

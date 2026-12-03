@@ -10,16 +10,12 @@ import {
   type Operator,
   type Profile,
   categoryById,
-  dayLabel,
   depositOf,
-  durationText,
-  money,
   plusDays,
-  pre,
   priceFrom,
-  shortDate,
   statusMeta,
 } from "@/lib/data";
+import { useT } from "@/lib/i18n/client";
 import { acceptProposal, cancelBooking, markAllRead, updateProfile } from "@/app/actions";
 import { downloadIcs } from "@/lib/ics";
 import { useAction } from "@/components/use-action";
@@ -43,6 +39,7 @@ export function BookingsView({
   profile: Profile | null;
   deposit: number;
 }) {
+  const t = useT();
   const params = useSearchParams();
   const newId = Number(params.get("new")) || null;
   const [tab, setTab] = useState<Tab>("active");
@@ -58,24 +55,24 @@ export function BookingsView({
 
   return (
     <div className="mx-auto max-w-6xl px-4 pt-8 pb-10 sm:px-6 sm:pt-10">
-      <PageTitle title="ההזמנות שלי" sub={first ? `שלום ${first}. כל הבקשות, האישורים והתשלומים במקום אחד.` : "כל הבקשות, האישורים והתשלומים במקום אחד"} />
+      <PageTitle title={t("ההזמנות שלי")} sub={first ? t("שלום {name}. כל הבקשות, האישורים והתשלומים במקום אחד.", { name: first }) : t("כל הבקשות, האישורים והתשלומים במקום אחד")} />
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_340px]">
-        <section aria-label="הזמנות">
+        <section aria-label={t("הזמנות")}>
           <Tabs
-            label="סינון הזמנות"
+            label={t("סינון הזמנות")}
             value={tab}
             onChange={setTab}
             tabs={[
-              { value: "active", label: `פעילות (${groups.active.length})` },
-              { value: "past", label: `עבר (${groups.past.length})` },
-              { value: "cancelled", label: `בוטלו (${groups.cancelled.length})` },
+              { value: "active", label: t("פעילות ({n})", { n: groups.active.length }) },
+              { value: "past", label: t("עבר ({n})", { n: groups.past.length }) },
+              { value: "cancelled", label: t("בוטלו ({n})", { n: groups.cancelled.length }) },
             ]}
           />
           {list.length === 0 ? (
             <Card className="mt-4 flex flex-col items-center gap-3 px-6 py-14 text-center">
-              <p className="text-lg font-bold">{tab === "cancelled" ? "אין הזמנות שבוטלו" : tab === "past" ? "עוד אין הזמנות קודמות" : "עוד אין כאן הזמנות"}</p>
-              <p className="max-w-sm text-[15px] text-muted">מוצאים מפעיל, שולחים בקשה, והיא תופיע כאן עם כל הסטטוסים: אישור, תשלום ודירוג.</p>
-              <ButtonLink href="/search">חיפוש הפעלות</ButtonLink>
+              <p className="text-lg font-bold">{t(tab === "cancelled" ? "אין הזמנות שבוטלו" : tab === "past" ? "עוד אין הזמנות קודמות" : "עוד אין כאן הזמנות")}</p>
+              <p className="max-w-sm text-[15px] text-muted">{t("מוצאים מפעיל, שולחים בקשה, והיא תופיע כאן עם כל הסטטוסים: אישור, תשלום ודירוג.")}</p>
+              <ButtonLink href="/search">{t("חיפוש הפעלות")}</ButtonLink>
             </Card>
           ) : (
             <ul className="mt-4 flex flex-col gap-4">
@@ -97,6 +94,8 @@ export function BookingsView({
 }
 
 function BookingCard({ b, highlight, deposit }: { b: Booking; highlight: boolean; deposit: number }) {
+  const t = useT();
+  const money = t.money;
   const op = b.operator;
   const meta = statusMeta[b.status];
   const ref = useRef<HTMLLIElement>(null);
@@ -109,17 +108,20 @@ function BookingCard({ b, highlight, deposit }: { b: Booking; highlight: boolean
   }, [highlight]);
 
   const isRateable = b.status === "completed" && !b.rated;
-  const statusLabel = isRateable ? "הושלמה" : meta.label;
+  const statusLabel = t(isRateable ? "הושלמה" : meta.label);
   const tone = b.proposal ? "warning" : meta.tone;
 
-  let priceSub = "לא חויבתם";
-  if (b.status === "awaiting_payment") priceSub = `מקדמה: ${money(depositOf(b, deposit))}`;
-  if (b.status === "confirmed") priceSub = `שולמו ${money(b.paid)}`;
-  if (b.status === "completed") priceSub = "שולם במלואו";
+  let priceSub = t("לא חויבתם");
+  if (b.status === "awaiting_payment") priceSub = t("מקדמה: {amount}", { amount: money(depositOf(b, deposit)) });
+  if (b.status === "confirmed") priceSub = t("שולמו {amount}", { amount: money(b.paid) });
+  if (b.status === "completed") priceSub = t("שולם במלואו");
 
   const payBy = plusDays(b.date, -5);
   const replyAt = new Date(new Date(b.createdAt).getTime() + op.responseHours * 36e5);
-  const replyBy = `${replyAt.getDate()}.${replyAt.getMonth() + 1} ב־${String(replyAt.getHours()).padStart(2, "0")}:${String(replyAt.getMinutes()).padStart(2, "0")}`;
+  const replyBy = t("{date} ב־{time}", {
+    date: `${replyAt.getDate()}.${replyAt.getMonth() + 1}`,
+    time: `${String(replyAt.getHours()).padStart(2, "0")}:${String(replyAt.getMinutes()).padStart(2, "0")}`,
+  });
 
   return (
     <li ref={ref}>
@@ -135,14 +137,14 @@ function BookingCard({ b, highlight, deposit }: { b: Booking; highlight: boolean
                       {op.name}
                     </Link>
                   </h2>
-                  <Badge tone={tone}>{b.proposal ? "הוצע מועד חלופי" : statusLabel}</Badge>
-                  {highlight && <Badge tone="accent">חדש</Badge>}
+                  <Badge tone={tone}>{b.proposal ? t("הוצע מועד חלופי") : statusLabel}</Badge>
+                  {highlight && <Badge tone="accent">{t("חדש")}</Badge>}
                 </div>
                 <p className="mt-1 text-[15px] text-muted">
-                  {b.pkg.name} · {durationText(b.pkg.durationMin)} · {b.kids} ילדים
+                  {b.pkg.name} · {t.duration(b.pkg.durationMin)} · {t("{n} ילדים", { n: b.kids })}
                 </p>
                 <p className="text-sm text-muted">
-                  {dayLabel(b.date)}, {b.time} · {b.city} · הזמנה #{b.id}
+                  {t.dayLabel(b.date)}, {b.time} · {b.city} · {t("הזמנה #{id}", { id: b.id })}
                 </p>
               </div>
               <div className="text-end">
@@ -158,74 +160,74 @@ function BookingCard({ b, highlight, deposit }: { b: Booking; highlight: boolean
         <div className="mt-4 flex flex-col gap-3 rounded-xl bg-sunken p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
           <p className="text-[15px] leading-relaxed">
             {b.proposal
-              ? `${op.name} לא פנויים ב־${shortDate(b.date)} ${b.time}, ומציעים ${dayLabel(b.proposal.date)} ב־${b.proposal.time}.`
+              ? t("{name} לא פנויים ב־{date} {time}, ומציעים {newDate} ב־{newTime}.", { name: op.name, date: t.shortDate(b.date), time: b.time, newDate: t.dayLabel(b.proposal.date), newTime: b.proposal.time })
               : b.status === "pending"
-                ? `המפעיל יענה עד ${replyBy}. אם לא, נעזור לכם למצוא מפעיל אחר.`
+                ? t("המפעיל יענה עד {when}. אם לא, נעזור לכם למצוא מפעיל אחר.", { when: replyBy })
                 : b.status === "awaiting_payment"
-                  ? `המפעיל אישר. משלמים מקדמה עד ${shortDate(payBy)} כדי לשמור את התאריך.`
+                  ? t("המפעיל אישר. משלמים מקדמה עד {date} כדי לשמור את התאריך.", { date: t.shortDate(payBy) })
                   : b.status === "confirmed"
-                    ? "הכול סגור. היתרה תחויב באותו כרטיס יום אחרי האירוע."
+                    ? t("הכול סגור. היתרה תחויב באותו כרטיס יום אחרי האירוע.")
                     : isRateable
-                      ? "איך היה? הדירוג שלכם עוזר להורים אחרים לבחור."
+                      ? t("איך היה? הדירוג שלכם עוזר להורים אחרים לבחור.")
                       : b.status === "completed"
-                        ? "תודה שדירגתם!"
+                        ? t("תודה שדירגתם!")
                         : b.status === "declined"
-                          ? "המפעיל לא זמין במועד הזה. יש עוד מפעילים פנויים."
-                          : "הבקשה בוטלה ולא חויבתם."}
+                          ? t("המפעיל לא זמין במועד הזה. יש עוד מפעילים פנויים.")
+                          : t("הבקשה בוטלה ולא חויבתם.")}
           </p>
           <div className="flex shrink-0 flex-wrap gap-2">
             {b.proposal ? (
               <>
                 <Button variant="secondary" size="sm" onClick={() => setCancelOpen(true)}>
-                  ביטול הבקשה
+                  {t("ביטול הבקשה")}
                 </Button>
-                <Button size="sm" disabled={pending} onClick={() => run(() => acceptProposal(b.id), { success: "המועד החדש אושר. אפשר לשלם מקדמה." })}>
-                  אישור המועד החדש
+                <Button size="sm" disabled={pending} onClick={() => run(() => acceptProposal(b.id), { success: t("המועד החדש אושר. אפשר לשלם מקדמה.") })}>
+                  {t("אישור המועד החדש")}
                 </Button>
               </>
             ) : b.status === "pending" ? (
               <>
                 <Button variant="secondary" size="sm" onClick={() => setCancelOpen(true)}>
-                  ביטול הבקשה
+                  {t("ביטול הבקשה")}
                 </Button>
                 <Button size="sm" onClick={() => setMsgOpen(true)}>
-                  הודעה למפעיל
+                  {t("הודעה למפעיל")}
                 </Button>
               </>
             ) : b.status === "awaiting_payment" ? (
               <>
-                <Button variant="secondary" size="sm" onClick={() => downloadIcs(b)}>
+                <Button variant="secondary" size="sm" onClick={() => downloadIcs(b, t)}>
                   <CalendarPlus aria-hidden className="size-4" />
-                  הוספה ליומן
+                  {t("הוספה ליומן")}
                 </Button>
                 <ButtonLink href={`/pay/${b.id}`} size="sm">
-                  לתשלום מקדמה
+                  {t("לתשלום מקדמה")}
                 </ButtonLink>
               </>
             ) : b.status === "confirmed" ? (
               <>
-                <Button variant="secondary" size="sm" onClick={() => downloadIcs(b)}>
+                <Button variant="secondary" size="sm" onClick={() => downloadIcs(b, t)}>
                   <CalendarPlus aria-hidden className="size-4" />
-                  הוספה ליומן
+                  {t("הוספה ליומן")}
                 </Button>
                 <Button size="sm" onClick={() => setMsgOpen(true)}>
-                  הודעה למפעיל
+                  {t("הודעה למפעיל")}
                 </Button>
               </>
             ) : b.status === "completed" ? (
               <>
                 <ButtonLink href={`/operators/${op.slug}`} variant="secondary" size="sm">
-                  הזמנה חוזרת
+                  {t("הזמנה חוזרת")}
                 </ButtonLink>
                 {isRateable && (
                   <ButtonLink href={`/rate/${b.id}`} size="sm">
-                    דירוג המפעיל
+                    {t("דירוג המפעיל")}
                   </ButtonLink>
                 )}
               </>
             ) : (
               <ButtonLink href={`/search?cat=${op.category}&date=${b.date}`} size="sm" variant="secondary">
-                מפעילים אחרים ב{categoryById[op.category]?.name}
+                {t("מפעילים אחרים ב{category}", { category: t.maybe(categoryById[op.category]?.name) })}
               </ButtonLink>
             )}
           </div>
@@ -235,24 +237,24 @@ function BookingCard({ b, highlight, deposit }: { b: Booking; highlight: boolean
       <Sheet
         open={cancelOpen}
         onClose={() => setCancelOpen(false)}
-        title="לבטל את הבקשה?"
+        title={t("לבטל את הבקשה?")}
         footer={
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button variant="secondary" onClick={() => setCancelOpen(false)}>
-              השארת הבקשה
+              {t("השארת הבקשה")}
             </Button>
             <Button
               variant="danger"
               disabled={pending}
-              onClick={() => run(() => cancelBooking(b.id), { success: "הבקשה בוטלה", tone: "neutral", onDone: () => setCancelOpen(false) })}
+              onClick={() => run(() => cancelBooking(b.id), { success: t("הבקשה בוטלה"), tone: "neutral", onDone: () => setCancelOpen(false) })}
             >
-              ביטול הבקשה
+              {t("ביטול הבקשה")}
             </Button>
           </div>
         }
       >
         <p className="text-[15px] leading-relaxed">
-          הבקשה {pre("ל", op.name)} ב־{dayLabel(b.date)} תבוטל, והמפעיל יקבל הודעה. עדיין לא חויבתם, כך שהביטול בלי עלות. אי אפשר לשחזר בקשה שבוטלה.
+          {t("הבקשה ל{name} ב־{date} תבוטל, והמפעיל יקבל הודעה. עדיין לא חויבתם, כך שהביטול בלי עלות. אי אפשר לשחזר בקשה שבוטלה.", { name: op.name, date: t.dayLabel(b.date) })}
         </p>
       </Sheet>
 
@@ -262,13 +264,14 @@ function BookingCard({ b, highlight, deposit }: { b: Booking; highlight: boolean
 }
 
 function MessageSheet({ open, onClose, to }: { open: boolean; onClose: () => void; to: string }) {
+  const t = useT();
   const [text, setText] = useState("");
   const toast = useStore((s) => s.toast);
   return (
     <Sheet
       open={open}
       onClose={onClose}
-      title={`הודעה ${pre("ל", to)}`}
+      title={t("הודעה ל{name}", { name: to })}
       footer={
         <Button
           className="w-full"
@@ -276,38 +279,39 @@ function MessageSheet({ open, onClose, to }: { open: boolean; onClose: () => voi
           onClick={() => {
             setText("");
             onClose();
-            toast("ההודעה נשלחה");
+            toast(t("ההודעה נשלחה"));
           }}
         >
-          שליחה
+          {t("שליחה")}
         </Button>
       }
     >
-      <Field label="ההודעה" htmlFor="msg-text">
-        <Textarea id="msg-text" rows={5} value={text} onChange={(e) => setText(e.target.value)} placeholder="למשל: אפשר להגיע חצי שעה מוקדם יותר?" />
+      <Field label={t("ההודעה")} htmlFor="msg-text">
+        <Textarea id="msg-text" rows={5} value={text} onChange={(e) => setText(e.target.value)} placeholder={t("למשל: אפשר להגיע חצי שעה מוקדם יותר?")} />
       </Field>
-      <p className="mt-3 text-[13px] text-muted">בקרוב: שיחה עם המפעיל ישירות מכאן. בינתיים ההודעה לא נשמרת.</p>
+      <p className="mt-3 text-[13px] text-muted">{t("בקרוב: שיחה עם המפעיל ישירות מכאן. בינתיים ההודעה לא נשמרת.")}</p>
     </Sheet>
   );
 }
 
 function NoticesCard({ notices }: { notices: Notice[] }) {
+  const t = useT();
   const [run] = useAction();
   const unread = notices.some((n) => !n.read);
   return (
     <Card className="p-5">
       <CardHeader
-        title="התראות"
+        title={t("התראות")}
         action={
           unread && (
             <Button variant="link" size="sm" onClick={() => run(() => markAllRead("customer"))}>
-              סימון הכול כנקרא
+              {t("סימון הכול כנקרא")}
             </Button>
           )
         }
       />
       {notices.length === 0 ? (
-        <p className="mt-3 text-sm text-muted">אישורים, תזכורות ועדכונים מהמפעילים יופיעו כאן.</p>
+        <p className="mt-3 text-sm text-muted">{t("אישורים, תזכורות ועדכונים מהמפעילים יופיעו כאן.")}</p>
       ) : (
         <ul className="mt-3 divide-y divide-line">
           {notices.slice(0, 6).map((n) => {
@@ -315,9 +319,9 @@ function NoticesCard({ notices }: { notices: Notice[] }) {
               <span className="flex gap-3 py-3">
                 <span aria-hidden className={cx("mt-2 size-2 shrink-0 rounded-full", n.read ? "bg-line-strong" : "bg-accent")} />
                 <span>
-                  <span className={cx("block text-[15px] leading-snug", !n.read && "font-bold")}>{n.text}</span>
-                  <span className="text-[13px] text-muted">{n.at}</span>
-                  {!n.read && <span className="sr-only"> (חדש)</span>}
+                  <span className={cx("block text-[15px] leading-snug", !n.read && "font-bold")}>{t.notice(n.text)}</span>
+                  <span className="text-[13px] text-muted">{t.ago(n.at)}</span>
+                  {!n.read && <span className="sr-only"> ({t("חדש")})</span>}
                 </span>
               </span>
             );
@@ -340,6 +344,7 @@ function NoticesCard({ notices }: { notices: Notice[] }) {
 }
 
 function PrefsCard({ profile }: { profile: Profile }) {
+  const t = useT();
   const [prefs, setPrefs] = useState(profile.prefs);
   const [run] = useAction();
   const flip = (k: keyof Profile["prefs"]) => {
@@ -349,25 +354,26 @@ function PrefsCard({ profile }: { profile: Profile }) {
   };
   return (
     <Card className="p-5">
-      <CardHeader title="איך לעדכן אותי" />
+      <CardHeader title={t("איך לעדכן אותי")} />
       <div className="mt-2">
-        <Checkbox label="הודעת וואטסאפ" checked={prefs.whatsapp} onChange={() => flip("whatsapp")} />
+        <Checkbox label={t("הודעת וואטסאפ")} checked={prefs.whatsapp} onChange={() => flip("whatsapp")} />
         <Checkbox label="SMS" checked={prefs.sms} onChange={() => flip("sms")} />
-        <Checkbox label="אימייל" checked={prefs.email} onChange={() => flip("email")} />
-        <Checkbox label="תזכורת יום לפני האירוע" checked={prefs.reminder} onChange={() => flip("reminder")} />
+        <Checkbox label={t("אימייל")} checked={prefs.email} onChange={() => flip("email")} />
+        <Checkbox label={t("תזכורת יום לפני האירוע")} checked={prefs.reminder} onChange={() => flip("reminder")} />
       </div>
     </Card>
   );
 }
 
 function SavedCard({ saved }: { saved: Operator[] }) {
+  const t = useT();
   return (
     <Card className="p-5">
-      <CardHeader title="מפעילים ששמרתי" />
+      <CardHeader title={t("מפעילים ששמרתי")} />
       {saved.length === 0 ? (
         <p className="mt-3 flex items-center gap-2 text-sm text-muted">
           <Heart aria-hidden className="size-4 shrink-0" />
-          לוחצים על הלב בכרטיס מפעיל כדי לשמור אותו כאן.
+          {t("לוחצים על הלב בכרטיס מפעיל כדי לשמור אותו כאן.")}
         </p>
       ) : (
         <ul className="mt-3 flex flex-col gap-1">
@@ -378,7 +384,8 @@ function SavedCard({ saved }: { saved: Operator[] }) {
                 <span>
                   <span className="block font-bold">{op.name}</span>
                   <span className="text-[13px] text-muted">
-                    {categoryById[op.category]?.name} · החל מ־{money(priceFrom(op))}
+                    {t.maybe(categoryById[op.category]?.name)} · {t("החל מ־")}
+                    {t.money(priceFrom(op))}
                   </span>
                 </span>
               </Link>
@@ -391,13 +398,14 @@ function SavedCard({ saved }: { saved: Operator[] }) {
 }
 
 function DetailsCard({ profile }: { profile: Profile }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState({ fullName: profile.fullName, phone: profile.phone });
   const [run, pending] = useAction();
   return (
     <Card className="p-5">
       <CardHeader
-        title="הפרטים שלי"
+        title={t("הפרטים שלי")}
         action={
           <Button
             variant="link"
@@ -407,42 +415,42 @@ function DetailsCard({ profile }: { profile: Profile }) {
               setOpen(true);
             }}
           >
-            עריכה
+            {t("עריכה")}
           </Button>
         }
       />
       <dl className="mt-3 flex flex-col gap-1.5 text-[15px]">
-        <dt className="sr-only">שם</dt>
+        <dt className="sr-only">{t("שם")}</dt>
         <dd>{profile.fullName || "—"}</dd>
-        <dt className="sr-only">טלפון</dt>
-        <dd dir="ltr" className="text-end">
-          {profile.phone || <span className="text-muted">אין טלפון עדיין</span>}
+        <dt className="sr-only">{t("טלפון")}</dt>
+        <dd dir="ltr" className="rtl:text-end">
+          {profile.phone || <span className="text-muted">{t("אין טלפון עדיין")}</span>}
         </dd>
-        <dt className="sr-only">אימייל</dt>
-        <dd dir="ltr" className="text-end">
+        <dt className="sr-only">{t("אימייל")}</dt>
+        <dd dir="ltr" className="rtl:text-end">
           {profile.email}
         </dd>
       </dl>
-      <p className="mt-3 text-sm text-muted">קבלות וחשבוניות נשלחות לאימייל של החשבון</p>
+      <p className="mt-3 text-sm text-muted">{t("קבלות וחשבוניות נשלחות לאימייל של החשבון")}</p>
       <Sheet
         open={open}
         onClose={() => setOpen(false)}
-        title="עריכת פרטים"
+        title={t("עריכת פרטים")}
         footer={
-          <Button className="w-full" disabled={pending || !draft.fullName.trim()} onClick={() => run(() => updateProfile(draft), { success: "הפרטים נשמרו", onDone: () => setOpen(false) })}>
-            שמירת שינויים
+          <Button className="w-full" disabled={pending || !draft.fullName.trim()} onClick={() => run(() => updateProfile(draft), { success: t("הפרטים נשמרו"), onDone: () => setOpen(false) })}>
+            {t("שמירת שינויים")}
           </Button>
         }
       >
         <div className="flex flex-col gap-4">
-          <Field label="שם מלא" htmlFor="p-name">
+          <Field label={t("שם מלא")} htmlFor="p-name">
             <Input id="p-name" autoComplete="name" value={draft.fullName} onChange={(e) => setDraft({ ...draft, fullName: e.target.value })} />
           </Field>
-          <Field label="טלפון נייד" htmlFor="p-phone">
-            <Input id="p-phone" type="tel" dir="ltr" className="text-end" autoComplete="tel" value={draft.phone} onChange={(e) => setDraft({ ...draft, phone: e.target.value })} />
+          <Field label={t("טלפון נייד")} htmlFor="p-phone">
+            <Input id="p-phone" type="tel" dir="ltr" className="rtl:text-end" autoComplete="tel" value={draft.phone} onChange={(e) => setDraft({ ...draft, phone: e.target.value })} />
           </Field>
-          <Field label="אימייל" htmlFor="p-email" hint="האימייל משמש לכניסה ולא ניתן לשינוי כאן">
-            <Input id="p-email" type="email" dir="ltr" className="bg-sunken text-end" readOnly value={profile.email} />
+          <Field label={t("אימייל")} htmlFor="p-email" hint={t("האימייל משמש לכניסה ולא ניתן לשינוי כאן")}>
+            <Input id="p-email" type="email" dir="ltr" className="bg-sunken rtl:text-end" readOnly value={profile.email} />
           </Field>
         </div>
       </Sheet>

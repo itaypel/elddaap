@@ -1,3 +1,4 @@
+import type { T } from "./i18n/translate";
 import { SUPABASE_URL } from "./supabase/env";
 
 /* Operator photos live in the public `operator-photos` bucket under <uid>/...; the
@@ -21,12 +22,13 @@ const SUPPORTED = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
 /**
  * Validates an image and shrinks it to at most `maxDim` px on its longer side (WebP).
- * Returns a ready-to-upload blob, or an error sentence in Hebrew.
+ * Returns a ready-to-upload blob, or an error sentence in the reader's language.
  */
-export async function prepareImage(file: File, maxDim = 1600): Promise<{ blob: Blob; ext: string } | { error: string }> {
-  if (!file.type.startsWith("image/")) return { error: `${file.name}: אפשר להעלות רק תמונות.` };
+export async function prepareImage(file: File, t: T, maxDim = 1600): Promise<{ blob: Blob; ext: string } | { error: string }> {
+  const fail = (key: string) => ({ error: t(key, { name: file.name }) });
+  if (!file.type.startsWith("image/")) return fail("{name}: אפשר להעלות רק תמונות.");
   if (file.type === "image/gif") {
-    return file.size <= MAX_UPLOAD_BYTES ? { blob: file, ext: "gif" } : { error: `${file.name}: הקובץ גדול מ־5MB.` };
+    return file.size <= MAX_UPLOAD_BYTES ? { blob: file, ext: "gif" } : fail("{name}: הקובץ גדול מ־5MB.");
   }
   try {
     const bitmap = await createImageBitmap(file);
@@ -41,8 +43,8 @@ export async function prepareImage(file: File, maxDim = 1600): Promise<{ blob: B
   } catch {
     /* fall through to the original file */
   }
-  if (!SUPPORTED.includes(file.type)) return { error: `${file.name}: הפורמט לא נתמך. העלו JPG, PNG או WebP.` };
-  if (file.size > MAX_UPLOAD_BYTES) return { error: `${file.name}: הקובץ גדול מ־5MB.` };
+  if (!SUPPORTED.includes(file.type)) return fail("{name}: הפורמט לא נתמך. העלו JPG, PNG או WebP.");
+  if (file.size > MAX_UPLOAD_BYTES) return fail("{name}: הקובץ גדול מ־5MB.");
   return { blob: file, ext: file.type.split("/")[1].replace("jpeg", "jpg") };
 }
 

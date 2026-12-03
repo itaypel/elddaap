@@ -10,6 +10,8 @@ import { OperatorMedia } from "@/components/brand";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { DOCS_BUCKET } from "@/lib/photos";
 import { Badge, Button, Card, CardHeader, Field, PageTitle, SampleBadge, Tabs, Textarea, cx } from "@/components/ui";
+import { useT } from "@/lib/i18n/client";
+import type { T } from "@/lib/i18n/translate";
 
 type Tab = "profiles" | "content" | "flagged" | "complaints";
 
@@ -26,6 +28,11 @@ const sampleFlagged = [
 ];
 
 const docState = (s: string) => s as "ok" | "missing" | "expired" | "optional";
+/* Document names and notes are stored in Hebrew; "בתוקף עד MM/YYYY" keeps its date. */
+const docNote = (note: string, t: T) => {
+  const m = /^בתוקף עד (.+)$/.exec(note);
+  return m ? t("בתוקף עד {date}", { date: m[1] }) : t(note);
+};
 
 /** Private documents open through a short-lived signed link (admins can read the bucket). */
 async function openDoc(path: string, onError: () => void) {
@@ -39,6 +46,7 @@ async function openDoc(path: string, onError: () => void) {
 }
 
 export function ApprovalsView({ operators }: { operators: AdminOperator[] }) {
+  const t = useT();
   const toast = useStore((s) => s.toast);
   const [run, pending] = useAction();
   const [tab, setTab] = useState<Tab>("profiles");
@@ -64,25 +72,25 @@ export function ApprovalsView({ operators }: { operators: AdminOperator[] }) {
 
   return (
     <>
-      <PageTitle title="אישורים ובקרה" />
+      <PageTitle title={t("אישורים ובקרה")} />
       <Tabs
         className="mt-5"
-        label="סוג בקרה"
+        label={t("סוג בקרה")}
         value={tab}
         onChange={setTab}
         tabs={[
-          { value: "profiles", label: `פרופילים לאישור (${queue.length})` },
-          { value: "content", label: "תמונות ותוכן" },
-          { value: "flagged", label: `ביקורות שדווחו (${openFlagged})` },
-          { value: "complaints", label: `תלונות (${openComplaints})` },
+          { value: "profiles", label: t("פרופילים לאישור ({n})", { n: queue.length }) },
+          { value: "content", label: t("תמונות ותוכן") },
+          { value: "flagged", label: t("ביקורות שדווחו ({n})", { n: openFlagged }) },
+          { value: "complaints", label: t("תלונות ({n})", { n: openComplaints }) },
         ]}
       />
 
       {tab === "profiles" &&
         (!current ? (
           <Card className="mt-5 px-6 py-14 text-center">
-            <p className="text-lg font-bold">אין פרופילים שמחכים לאישור</p>
-            <p className="mt-1 text-[15px] text-muted">מפעיל חדש שמסיים את טופס ההצטרפות יופיע כאן.</p>
+            <p className="text-lg font-bold">{t("אין פרופילים שמחכים לאישור")}</p>
+            <p className="mt-1 text-[15px] text-muted">{t("מפעיל חדש שמסיים את טופס ההצטרפות יופיע כאן.")}</p>
           </Card>
         ) : (
           <div className={cx("mt-5 grid gap-4 lg:items-start", queue.length > 1 && "lg:grid-cols-[300px_1fr]")}>
@@ -97,10 +105,10 @@ export function ApprovalsView({ operators }: { operators: AdminOperator[] }) {
                   >
                     <span className="block text-[17px] font-bold">{o.name}</span>
                     <span className="block text-sm text-muted">
-                      {categoryById[o.category]?.name} · {o.regionLabel || "—"}
+                      {t.maybe(categoryById[o.category]?.name)} · {t.regions(o) || "—"}
                     </span>
                     <span className={cx("mt-1 block text-sm font-bold", docsOk(o) ? "text-success" : "text-danger")}>
-                      {docsOk(o) ? "מוכן לאישור" : missingDocs(o) === 1 ? "חסר מסמך אחד" : `חסרים ${missingDocs(o) || "כל ה"} מסמכים`}
+                      {docsOk(o) ? t("מוכן לאישור") : missingDocs(o) === 1 ? t("חסר מסמך אחד") : missingDocs(o) ? t("חסרים {n} מסמכים", { n: missingDocs(o) }) : t("חסרים כל המסמכים")}
                     </span>
                   </button>
                 </li>
@@ -110,18 +118,19 @@ export function ApprovalsView({ operators }: { operators: AdminOperator[] }) {
             <Card className="p-5 sm:p-6">
               <h2 className="text-2xl font-extrabold">{current.name}</h2>
               <p className="mt-1 text-[15px] text-muted">
-                {categoryById[current.category]?.name} · {typeLabel[current.business.type] ?? current.business.type ?? "—"} · נרשם {new Date(current.createdAt).toLocaleDateString("he-IL")}
+                {t.maybe(categoryById[current.category]?.name)} · {typeLabel[current.business.type] ? t(typeLabel[current.business.type]) : (current.business.type ?? "—")} ·{" "}
+                {t("נרשם {date}", { date: t.fullDate(current.createdAt.slice(0, 10)) })}
               </p>
 
               <dl className="mt-5 grid grid-cols-2 gap-2 md:grid-cols-4">
                 {[
-                  ["בעל העסק", current.business.owner || "—"],
-                  ["מספר עוסק", current.business.taxId || "—"],
-                  ["טלפון", current.business.phone || "—"],
-                  ["גילאים", `${current.ageMin}–${current.ageMax}`],
-                ].map(([t, d]) => (
-                  <div key={t} className="rounded-xl bg-sunken p-3">
-                    <dt className="text-[13px] text-muted">{t}</dt>
+                  [t("בעל העסק"), current.business.owner || "—"],
+                  [t("מספר עוסק"), current.business.taxId || "—"],
+                  [t("טלפון"), current.business.phone || "—"],
+                  [t("גילאים"), `${current.ageMin}–${current.ageMax}`],
+                ].map(([term, d]) => (
+                  <div key={term} className="rounded-xl bg-sunken p-3">
+                    <dt className="text-[13px] text-muted">{term}</dt>
                     <dd className="mt-0.5 font-bold tabular">{d}</dd>
                   </div>
                 ))}
@@ -131,18 +140,18 @@ export function ApprovalsView({ operators }: { operators: AdminOperator[] }) {
 
               {(current.logo || current.photos.length > 0) && (
                 <>
-                  <h3 className="mt-6 font-bold">תמונות</h3>
+                  <h3 className="mt-6 font-bold">{t("תמונות")}</h3>
                   <ul className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5">
                     {current.logo && (
                       <li className="relative">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={current.logo} alt="לוגו" className="aspect-square w-full rounded-xl object-cover" />
-                        <span className="absolute bottom-2 start-2 rounded-md bg-card px-1.5 py-0.5 text-[12px] font-bold">לוגו</span>
+                        <img src={current.logo} alt={t("לוגו")} className="aspect-square w-full rounded-xl object-cover" />
+                        <span className="absolute bottom-2 start-2 rounded-md bg-card px-1.5 py-0.5 text-[12px] font-bold">{t("לוגו")}</span>
                       </li>
                     )}
                     {current.photos.map((src, i) => (
                       <li key={src}>
-                        <a href={src} target="_blank" rel="noreferrer" aria-label={`תמונה ${i + 1}`}>
+                        <a href={src} target="_blank" rel="noreferrer" aria-label={t("תמונה {n}", { n: i + 1 })}>
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img src={src} alt="" className="aspect-square w-full rounded-xl object-cover" />
                         </a>
@@ -152,62 +161,62 @@ export function ApprovalsView({ operators }: { operators: AdminOperator[] }) {
                 </>
               )}
 
-              <h3 className="mt-6 font-bold">מסמכים</h3>
+              <h3 className="mt-6 font-bold">{t("מסמכים")}</h3>
               <ul className="mt-2 divide-y divide-line">
                 {current.documents.map((d) => {
                   const st = docState(d.state);
                   return (
                     <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                      <span className="text-[15px]">{d.name}</span>
+                      <span className="text-[15px]">{t(d.name)}</span>
                       <span className="flex items-center gap-3">
-                        {d.note && <span className="text-sm text-muted">{d.note}</span>}
+                        {d.note && <span className="text-sm text-muted">{docNote(d.note, t)}</span>}
                         {d.path && (
-                          <Button variant="secondary" size="sm" onClick={() => openDoc(d.path!, () => toast("לא הצלחנו לפתוח את הקובץ.", "danger"))}>
-                            צפייה
+                          <Button variant="secondary" size="sm" onClick={() => openDoc(d.path!, () => toast(t("לא הצלחנו לפתוח את הקובץ."), "danger"))}>
+                            {t("צפייה")}
                           </Button>
                         )}
                         <Badge tone={st === "ok" ? "success" : st === "optional" ? "neutral" : "danger"}>
-                          {st === "ok" ? "התקבל" : st === "missing" ? "חסר" : st === "expired" ? "פג תוקף" : "לא חובה"}
+                          {t(st === "ok" ? "התקבל" : st === "missing" ? "חסר" : st === "expired" ? "פג תוקף" : "לא חובה")}
                         </Badge>
                       </span>
                     </li>
                   );
                 })}
-                {current.documents.length === 0 && <li className="py-3 text-[15px] text-muted">לא צורפו מסמכים</li>}
+                {current.documents.length === 0 && <li className="py-3 text-[15px] text-muted">{t("לא צורפו מסמכים")}</li>}
               </ul>
 
-              <h3 className="mt-6 font-bold">חבילות</h3>
+              <h3 className="mt-6 font-bold">{t("חבילות")}</h3>
               <ul className="mt-2 flex flex-wrap gap-2">
                 {current.packages.map((p) => (
                   <li key={p.id} className="rounded-xl border border-line px-3 py-2 text-sm">
-                    <strong>{p.name}</strong> · {p.price.toLocaleString("he-IL")} ₪
+                    <strong>{p.name}</strong> · {t.money(p.price)}
                   </li>
                 ))}
               </ul>
 
-              <Field label="הודעה למפעיל (אם חסר משהו)" htmlFor="adm-msg" className="mt-6">
-                <Textarea id="adm-msg" rows={3} value={msg[current.id] ?? ""} onChange={(e) => setMsg({ ...msg, [current.id]: e.target.value })} placeholder="מה חסר ואיך להשלים" />
+              <Field label={t("הודעה למפעיל (אם חסר משהו)")} htmlFor="adm-msg" className="mt-6">
+                <Textarea id="adm-msg" rows={3} value={msg[current.id] ?? ""} onChange={(e) => setMsg({ ...msg, [current.id]: e.target.value })} placeholder={t("מה חסר ואיך להשלים")} />
               </Field>
 
               <div className="mt-5 flex flex-wrap gap-2 border-t border-line pt-5">
-                <Button size="lg" disabled={pending || !docsOk(current)} onClick={() => decide(current, "active", null, `${current.name} אושר ופורסם`)}>
-                  אישור ופרסום
+                <Button size="lg" disabled={pending || !docsOk(current)} onClick={() => decide(current, "active", null, t("{name} אושר ופורסם", { name: current.name }))}>
+                  {t("אישור ופרסום")}
                 </Button>
-                <Button size="lg" variant="secondary" disabled={pending || !msg[current.id]?.trim()} onClick={() => decide(current, "pending", msg[current.id].trim(), "בקשת ההשלמה נשלחה למפעיל")}>
-                  בקשת השלמה
+                <Button size="lg" variant="secondary" disabled={pending || !msg[current.id]?.trim()} onClick={() => decide(current, "pending", msg[current.id].trim(), t("בקשת ההשלמה נשלחה למפעיל"))}>
+                  {t("בקשת השלמה")}
                 </Button>
-                <Button size="lg" variant="danger" disabled={pending} onClick={() => decide(current, "rejected", msg[current.id]?.trim() || null, "הפרופיל נדחה")}>
-                  דחייה
+                <Button size="lg" variant="danger" disabled={pending} onClick={() => decide(current, "rejected", msg[current.id]?.trim() || null, t("הפרופיל נדחה"))}>
+                  {t("דחייה")}
                 </Button>
               </div>
-              {!docsOk(current) && <p className="mt-2 text-[13px] text-muted">אפשר לאשר רק כשכל מסמכי החובה התקבלו. שלחו בקשת השלמה עם מה שחסר.</p>}
+              {!docsOk(current) && <p className="mt-2 text-[13px] text-muted">{t("אפשר לאשר רק כשכל מסמכי החובה התקבלו. שלחו בקשת השלמה עם מה שחסר.")}</p>}
             </Card>
           </div>
         ))}
 
       {tab === "content" && (
         <Card className="mt-5 p-5">
-          <CardHeader title="תמונות שמחכות לבדיקה" sub="יופעל יחד עם העלאת התמונות. תמונות עם ילדים מזוהים יתפרסמו רק עם הסכמה מסומנת." />
+          <CardHeader title={t("תמונות שמחכות לבדיקה")} sub={t("יופעל יחד עם העלאת התמונות. תמונות עם ילדים מזוהים יתפרסמו רק עם הסכמה מסומנת.")} />
           <ul className="mt-4 grid grid-cols-2 gap-3 opacity-60 sm:grid-cols-3 lg:grid-cols-5">
             {(["water", "magic", "science", "art", "sport"] as const).map((c) => (
               <li key={c}>
@@ -223,20 +232,20 @@ export function ApprovalsView({ operators }: { operators: AdminOperator[] }) {
           <CardHeader
             title={
               <>
-                תלונות פתוחות
+                {t("תלונות פתוחות")}
                 <SampleBadge />
               </>
             }
-            sub="פניות של לקוחות ומפעילים על הזמנה מסוימת"
+            sub={t("פניות של לקוחות ומפעילים על הזמנה מסוימת")}
           />
           <div className="-mx-5 mt-3 overflow-x-auto px-5">
             <table className="w-full min-w-[680px] border-collapse text-[15px]">
-              <caption className="sr-only">תלונות</caption>
+              <caption className="sr-only">{t("תלונות")}</caption>
               <thead>
                 <tr className="border-b border-line text-[13px] text-muted">
                   {["פנייה", "הזמנה", "מי פנה", "נושא", "נפתחה", "סטטוס", ""].map((h, i) => (
                     <th key={i} scope="col" className="px-3 py-2.5 text-start font-medium first:ps-0">
-                      {h || <span className="sr-only">פעולה</span>}
+                      {h ? t(h) : <span className="sr-only">{t("פעולה")}</span>}
                     </th>
                   ))}
                 </tr>
@@ -248,11 +257,11 @@ export function ApprovalsView({ operators }: { operators: AdminOperator[] }) {
                     <tr key={c.id} className="border-b border-line last:border-0">
                       <td className="py-3 text-muted tabular">{c.id}</td>
                       <td className="px-3 text-muted tabular">#{c.order}</td>
-                      <td className="px-3 font-bold">{c.who}</td>
-                      <td className="px-3">{c.topic}</td>
-                      <td className={cx("px-3", c.late && st !== "closed" ? "font-bold text-danger" : "text-muted")}>{c.opened}</td>
+                      <td className="px-3 font-bold">{t(c.who)}</td>
+                      <td className="px-3">{t(c.topic)}</td>
+                      <td className={cx("px-3", c.late && st !== "closed" ? "font-bold text-danger" : "text-muted")}>{t(c.opened)}</td>
                       <td className="px-3">
-                        <Badge tone={st === "open" ? "danger" : st === "in_progress" ? "warning" : "success"}>{st === "open" ? "פתוחה" : st === "in_progress" ? "בטיפול" : "נסגרה"}</Badge>
+                        <Badge tone={st === "open" ? "danger" : st === "in_progress" ? "warning" : "success"}>{t(st === "open" ? "פתוחה" : st === "in_progress" ? "בטיפול" : "נסגרה")}</Badge>
                       </td>
                       <td className="px-3 text-end">
                         {st !== "closed" && (
@@ -261,10 +270,10 @@ export function ApprovalsView({ operators }: { operators: AdminOperator[] }) {
                             className="min-h-9 text-sm font-semibold text-accent-ink hover:underline"
                             onClick={() => {
                               setComplaints((x) => ({ ...x, [c.id]: st === "open" ? "in_progress" : "closed" }));
-                              toast(st === "open" ? `${c.id} בטיפול` : `${c.id} נסגרה`, "neutral");
+                              toast(`${c.id} · ${t(st === "open" ? "בטיפול" : "נסגרה")}`, "neutral");
                             }}
                           >
-                            {st === "open" ? "טיפול" : "סגירה"}
+                            {t(st === "open" ? "טיפול" : "סגירה")}
                           </button>
                         )}
                       </td>
@@ -280,29 +289,29 @@ export function ApprovalsView({ operators }: { operators: AdminOperator[] }) {
       {tab === "flagged" && (
         <section aria-labelledby="flagged-title" className="mt-5">
           <h2 id="flagged-title" className="text-lg font-bold">
-            ביקורות שמפעילים דיווחו עליהן
+            {t("ביקורות שמפעילים דיווחו עליהן")}
             <SampleBadge />
           </h2>
-          <p className="mt-1 text-sm text-muted">ביקורת שלילית לא מוסתרת רק בגלל שהיא שלילית, אלא רק אם היא מפרה את המדיניות.</p>
+          <p className="mt-1 text-sm text-muted">{t("ביקורת שלילית לא מוסתרת רק בגלל שהיא שלילית, אלא רק אם היא מפרה את המדיניות.")}</p>
           <div className="mt-3 grid gap-3 md:grid-cols-2">
             {sampleFlagged.map((f) => {
               const st = flagged[f.id];
               return (
                 <Card key={f.id} className="p-5">
                   <p className="text-sm text-muted">
-                    על <strong className="text-ink">{f.on}</strong> · {f.score} / 5 · הזמנה מאומתת
+                    {t("על")} <strong className="text-ink">{t(f.on)}</strong> · {f.score} / 5 · {t("הזמנה מאומתת")}
                   </p>
-                  <p className="mt-2 text-[15px] leading-relaxed">{f.text}</p>
-                  <p className="mt-2 rounded-xl bg-sunken px-3 py-2 text-sm">דיווח של המפעיל: ״{f.report}״</p>
+                  <p className="mt-2 text-[15px] leading-relaxed">{t(f.text)}</p>
+                  <p className="mt-2 rounded-xl bg-sunken px-3 py-2 text-sm">{t("דיווח של המפעיל: ״{text}״", { text: t(f.report) })}</p>
                   {st ? (
-                    <p className="mt-3 text-sm font-semibold text-muted">{st === "kept" ? "הביקורת נשארה" : "הביקורת הוסתרה"}</p>
+                    <p className="mt-3 text-sm font-semibold text-muted">{t(st === "kept" ? "הביקורת נשארה" : "הביקורת הוסתרה")}</p>
                   ) : (
                     <div className="mt-3 flex flex-wrap gap-2">
                       <Button size="sm" onClick={() => setFlagged((x) => ({ ...x, [f.id]: "kept" }))}>
-                        השארת הביקורת
+                        {t("השארת הביקורת")}
                       </Button>
                       <Button size="sm" variant="secondary" onClick={() => setFlagged((x) => ({ ...x, [f.id]: "hidden" }))}>
-                        הסתרה
+                        {t("הסתרה")}
                       </Button>
                     </div>
                   )}

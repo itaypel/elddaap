@@ -3,13 +3,17 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { type CancellationPolicy, type Operator, type Package, cancellationPolicies, categories, durationText, money, regions } from "@/lib/data";
+import { type CancellationPolicy, type Operator, type Package, cancellationPolicies, categories, regions } from "@/lib/data";
+import { useT } from "@/lib/i18n/client";
 import { useStore } from "@/lib/store";
 import { saveOperatorPhotos, saveOperatorProfile } from "@/app/actions";
 import { PhotoManager, type PhotoSet } from "@/components/photo-manager";
 import { Badge, Button, Card, CardHeader, Field, Input, PageTitle, Select, Textarea, buttonClass, cx } from "@/components/ui";
 
 export function ProfileView({ op }: { op: Operator }) {
+  const t = useT();
+  const money = t.money;
+  const durationText = t.duration;
   const toast = useStore((s) => s.toast);
   const router = useRouter();
   const [saving, start] = useTransition();
@@ -33,7 +37,7 @@ export function ProfileView({ op }: { op: Operator }) {
       toast(res.error, "danger");
       return false;
     }
-    toast("התמונות עודכנו");
+    toast(t("התמונות עודכנו"));
     return true;
   };
 
@@ -43,17 +47,17 @@ export function ProfileView({ op }: { op: Operator }) {
 
   const save = () => {
     if (!name.trim()) {
-      toast("לשם העסק אין ערך. הוסיפו שם לפני השמירה.", "danger");
+      toast(t("לשם העסק אין ערך. הוסיפו שם לפני השמירה."), "danger");
       return;
     }
     if (packages.some((p) => !p.name.trim() || p.price <= 0)) {
-      toast("לכל חבילה צריך שם ומחיר. בדקו את החבילות לפני השמירה.", "danger");
+      toast(t("לכל חבילה צריך שם ומחיר. בדקו את החבילות לפני השמירה."), "danger");
       return;
     }
     start(async () => {
       const res = await saveOperatorProfile({ operatorId: op.id, slug: op.slug, name, tagline, about, categories: cats, regions: areas, cancellation: policy, packages });
       if (!res.ok) return toast(res.error, "danger");
-      toast(op.status === "active" ? "השינויים נשמרו ומופיעים בכרטיס שלכם" : "השינויים נשמרו");
+      toast(t(op.status === "active" ? "השינויים נשמרו ומופיעים בכרטיס שלכם" : "השינויים נשמרו"));
       router.refresh();
     });
   };
@@ -61,7 +65,7 @@ export function ProfileView({ op }: { op: Operator }) {
   const updatePkg = (id: string, patch: Partial<Package>) => setPackages((ps) => ps.map((p) => (p.id === id ? { ...p, ...patch } : p)));
   const addPkg = () => {
     const id = `p${Date.now().toString(36)}`;
-    setPackages((ps) => [...ps, { id, name: "חבילה חדשה", durationMin: 60, maxKids: 15, ageMin: 6, ageMax: 10, price: 1000, includes: "", active: false }]);
+    setPackages((ps) => [...ps, { id, name: t("חבילה חדשה"), durationMin: 60, maxKids: 15, ageMin: 6, ageMax: 10, price: 1000, includes: "", active: false }]);
     setEditing(id);
   };
   const editPkg = packages.find((p) => p.id === editing);
@@ -77,10 +81,10 @@ export function ProfileView({ op }: { op: Operator }) {
   return (
     <>
       <PageTitle
-        title="פרופיל וחבילות"
+        title={t("פרופיל וחבילות")}
         action={
           <Link href={`/operators/${op.slug}`} target="_blank" className={buttonClass("secondary", "md")}>
-            תצוגה כמו שלקוח רואה
+            {t("תצוגה כמו שלקוח רואה")}
           </Link>
         }
       />
@@ -88,15 +92,15 @@ export function ProfileView({ op }: { op: Operator }) {
       {missing.length > 0 && (
       <Card className="mt-5 flex flex-wrap items-center gap-4 p-5">
         <div className="min-w-48 flex-1">
-          <p className="font-bold">הפרופיל מלא ב־{completion}%</p>
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuenow={completion} aria-valuemin={0} aria-valuemax={100} aria-label="שלמות הפרופיל">
+          <p className="font-bold">{t("הפרופיל מלא ב־{pct}%", { pct: completion })}</p>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuenow={completion} aria-valuemin={0} aria-valuemax={100} aria-label={t("שלמות הפרופיל")}>
             <div className="h-full rounded-full bg-accent" style={{ width: `${completion}%` }} />
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
           {missing.map((m) => (
             <Badge key={m.label} tone="warning">
-              חסר: {m.label}
+              {t("חסר: {item}", { item: t(m.label) })}
             </Badge>
           ))}
         </div>
@@ -104,20 +108,20 @@ export function ProfileView({ op }: { op: Operator }) {
       )}
 
       <Card className={cx(missing.length > 0 ? "mt-4" : "mt-5", "p-5")}>
-        <CardHeader title="פרטים כלליים" />
+        <CardHeader title={t("פרטים כלליים")} />
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <Field label="שם העסק" htmlFor="pf-name">
+          <Field label={t("שם העסק")} htmlFor="pf-name">
             <Input id="pf-name" value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
-          <Field label="משפט קצר שמופיע בתוצאות" htmlFor="pf-tag" hint={`${tagline.length}/60`}>
+          <Field label={t("משפט קצר שמופיע בתוצאות")} htmlFor="pf-tag" hint={`${tagline.length}/60`}>
             <Input id="pf-tag" maxLength={60} value={tagline} onChange={(e) => setTagline(e.target.value)} />
           </Field>
-          <Field label="על ההפעלה" htmlFor="pf-about" className="sm:col-span-2">
+          <Field label={t("על ההפעלה")} htmlFor="pf-about" className="sm:col-span-2">
             <Textarea id="pf-about" rows={3} value={about} onChange={(e) => setAbout(e.target.value)} />
           </Field>
         </div>
         <fieldset className="mt-4">
-          <legend className="mb-2 text-sm font-semibold">קטגוריות (עד 2)</legend>
+          <legend className="mb-2 text-sm font-semibold">{t("קטגוריות (עד 2)")}</legend>
           <div className="flex flex-wrap gap-2">
             {categories.map((c) => {
               const on = cats.includes(c.id);
@@ -133,7 +137,7 @@ export function ProfileView({ op }: { op: Operator }) {
                     on ? "border-accent bg-accent-soft font-semibold text-accent-ink" : "border-line-strong hover:bg-sunken",
                   )}
                 >
-                  {c.name}
+                  {t(c.name)}
                 </button>
               );
             })}
@@ -142,22 +146,22 @@ export function ProfileView({ op }: { op: Operator }) {
       </Card>
 
       <Card className="mt-4 p-5">
-        <CardHeader title="לוגו ותמונות" sub="השינויים נשמרים מיד. התמונה הראשונה היא התמונה הראשית בכרטיס ובדף העסק." />
+        <CardHeader title={t("לוגו ותמונות")} sub={t("השינויים נשמרים מיד. התמונה הראשונה היא התמונה הראשית בכרטיס ובדף העסק.")} />
         <div className="mt-4">
           {op.ownerId ? (
             <PhotoManager uid={op.ownerId} value={media} onChange={savePhotos} />
           ) : (
-            <p className="text-[15px] text-muted">אין בעלים משויך לפרופיל הזה, ולכן אי אפשר להעלות תמונות.</p>
+            <p className="text-[15px] text-muted">{t("אין בעלים משויך לפרופיל הזה, ולכן אי אפשר להעלות תמונות.")}</p>
           )}
         </div>
       </Card>
 
       <Card className="mt-4 p-5">
         <CardHeader
-          title="חבילות"
+          title={t("חבילות")}
           action={
             <Button variant="secondary" size="sm" onClick={addPkg}>
-              הוספת חבילה
+              {t("הוספת חבילה")}
             </Button>
           }
         />
@@ -167,16 +171,16 @@ export function ProfileView({ op }: { op: Operator }) {
               <div className="min-w-0">
                 <p className="font-bold">{p.name}</p>
                 <p className="text-[13px] text-muted">
-                  {durationText(p.durationMin)} · {p.maxKids ? `עד ${p.maxKids} ילדים` : "ללא הגבלה"} · גילאי {p.ageMin}–{p.ageMax}
+                  {durationText(p.durationMin)} · {p.maxKids ? t("עד {n} ילדים", { n: p.maxKids }) : t("ללא הגבלה")} · {t("גילאי {min}–{max}", { min: p.ageMin, max: p.ageMax })}
                 </p>
               </div>
               <div className="flex items-center gap-3">
                 <span className="font-bold tabular">{money(p.price)}</span>
-                <button type="button" onClick={() => updatePkg(p.id, { active: !p.active })} aria-pressed={p.active} aria-label={`${p.name}: ${p.active ? "פעילה, לחצו להסתרה" : "מוסתרת, לחצו להפעלה"}`}>
-                  <Badge tone={p.active ? "success" : "neutral"}>{p.active ? "פעילה" : "מוסתרת"}</Badge>
+                <button type="button" onClick={() => updatePkg(p.id, { active: !p.active })} aria-pressed={p.active} aria-label={`${p.name}: ${t(p.active ? "פעילה, לחצו להסתרה" : "מוסתרת, לחצו להפעלה")}`}>
+                  <Badge tone={p.active ? "success" : "neutral"}>{t(p.active ? "פעילה" : "מוסתרת")}</Badge>
                 </button>
                 <Button variant="secondary" size="sm" onClick={() => setEditing(editing === p.id ? null : p.id)} aria-expanded={editing === p.id}>
-                  {editing === p.id ? "סגירה" : "עריכה"}
+                  {t(editing === p.id ? "סגירה" : "עריכה")}
                 </Button>
               </div>
             </li>
@@ -184,12 +188,12 @@ export function ProfileView({ op }: { op: Operator }) {
         </ul>
         {editPkg && (
           <div className="mt-3 rounded-2xl bg-sunken p-4">
-            <h3 className="font-bold">עריכת חבילה: {editPkg.name}</h3>
+            <h3 className="font-bold">{t("עריכת חבילה: {name}", { name: editPkg.name })}</h3>
             <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
-              <Field label="שם" htmlFor="pk-name" className="col-span-2 md:col-span-3 lg:col-span-2">
+              <Field label={t("שם")} htmlFor="pk-name" className="col-span-2 md:col-span-3 lg:col-span-2">
                 <Input id="pk-name" value={editPkg.name} onChange={(e) => updatePkg(editPkg.id, { name: e.target.value })} />
               </Field>
-              <Field label="משך" htmlFor="pk-dur">
+              <Field label={t("משך")} htmlFor="pk-dur">
                 <Select id="pk-dur" value={editPkg.durationMin} onChange={(e) => updatePkg(editPkg.id, { durationMin: Number(e.target.value) })}>
                   {[45, 60, 75, 90, 120, 180, 240].map((m) => (
                     <option key={m} value={m}>
@@ -198,22 +202,22 @@ export function ProfileView({ op }: { op: Operator }) {
                   ))}
                 </Select>
               </Field>
-              <Field label="עד כמה ילדים" htmlFor="pk-kids">
-                <Input id="pk-kids" inputMode="numeric" value={editPkg.maxKids ?? ""} placeholder="ללא הגבלה" onChange={(e) => updatePkg(editPkg.id, { maxKids: e.target.value ? Number(e.target.value.replace(/\D/g, "")) : null })} />
+              <Field label={t("עד כמה ילדים")} htmlFor="pk-kids">
+                <Input id="pk-kids" inputMode="numeric" value={editPkg.maxKids ?? ""} placeholder={t("ללא הגבלה")} onChange={(e) => updatePkg(editPkg.id, { maxKids: e.target.value ? Number(e.target.value.replace(/\D/g, "")) : null })} />
               </Field>
-              <Field label="מגיל" htmlFor="pk-from">
+              <Field label={t("מגיל")} htmlFor="pk-from">
                 <Input id="pk-from" inputMode="numeric" value={editPkg.ageMin} onChange={(e) => updatePkg(editPkg.id, { ageMin: Number(e.target.value.replace(/\D/g, "")) || 0 })} />
               </Field>
-              <Field label="עד גיל" htmlFor="pk-to">
+              <Field label={t("עד גיל")} htmlFor="pk-to">
                 <Input id="pk-to" inputMode="numeric" value={editPkg.ageMax} onChange={(e) => updatePkg(editPkg.id, { ageMax: Number(e.target.value.replace(/\D/g, "")) || 0 })} />
               </Field>
-              <Field label="מחיר כולל מע״מ" htmlFor="pk-price">
+              <Field label={t("מחיר כולל מע״מ")} htmlFor="pk-price">
                 <Input id="pk-price" inputMode="numeric" value={editPkg.price} onChange={(e) => updatePkg(editPkg.id, { price: Number(e.target.value.replace(/\D/g, "")) || 0 })} />
               </Field>
-              <Field label="כל ילד נוסף" htmlFor="pk-extra">
+              <Field label={t("כל ילד נוסף")} htmlFor="pk-extra">
                 <Input id="pk-extra" inputMode="numeric" value={editPkg.extraKidPrice ?? ""} onChange={(e) => updatePkg(editPkg.id, { extraKidPrice: Number(e.target.value.replace(/\D/g, "")) || undefined })} />
               </Field>
-              <Field label="מה כלול" htmlFor="pk-inc" className="col-span-2 md:col-span-3 lg:col-span-6">
+              <Field label={t("מה כלול")} htmlFor="pk-inc" className="col-span-2 md:col-span-3 lg:col-span-6">
                 <Textarea id="pk-inc" rows={2} value={editPkg.includes} onChange={(e) => updatePkg(editPkg.id, { includes: e.target.value })} />
               </Field>
             </div>
@@ -222,9 +226,9 @@ export function ProfileView({ op }: { op: Operator }) {
       </Card>
 
       <Card className="mt-4 p-5">
-        <CardHeader title="אזורי שירות" sub="הגילאים מוגדרים לכל חבילה בנפרד" />
+        <CardHeader title={t("אזורי שירות")} sub={t("הגילאים מוגדרים לכל חבילה בנפרד")} />
         <fieldset className="mt-4">
-          <legend className="mb-2 text-sm font-semibold">לאן מגיעים בלי תוספת</legend>
+          <legend className="mb-2 text-sm font-semibold">{t("לאן מגיעים בלי תוספת")}</legend>
           <div className="flex flex-wrap gap-2">
             {regions.map((r) => {
               const on = areas.includes(r);
@@ -236,22 +240,22 @@ export function ProfileView({ op }: { op: Operator }) {
                   onClick={() => setAreas(on ? areas.filter((x) => x !== r) : [...areas, r])}
                   className={cx("min-h-10 rounded-full border px-3.5 text-sm font-medium transition-colors", on ? "border-accent bg-accent-soft font-semibold text-accent-ink" : "border-line-strong hover:bg-sunken")}
                 >
-                  {r}
+                  {t(r)}
                 </button>
               );
             })}
           </div>
         </fieldset>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <Field label="דמי נסיעה מחוץ לאזורים" htmlFor="pf-fee" hint="מוצג ללקוח לפני שליחת הבקשה">
-            <Input id="pf-fee" defaultValue="10 ₪ לכל 10 ק״מ" />
+          <Field label={t("דמי נסיעה מחוץ לאזורים")} htmlFor="pf-fee" hint={t("מוצג ללקוח לפני שליחת הבקשה")}>
+            <Input id="pf-fee" defaultValue={t("10 ₪ לכל 10 ק״מ")} />
           </Field>
         </div>
       </Card>
 
       <Card className="mt-4 p-5">
-        <CardHeader title="מדיניות ביטול" />
-        <div role="radiogroup" aria-label="מדיניות ביטול" className="mt-4 grid gap-2 md:grid-cols-3">
+        <CardHeader title={t("מדיניות ביטול")} />
+        <div role="radiogroup" aria-label={t("מדיניות ביטול")} className="mt-4 grid gap-2 md:grid-cols-3">
           {(Object.keys(cancellationPolicies) as CancellationPolicy[]).map((k) => {
             const p = cancellationPolicies[k];
             const on = policy === k;
@@ -264,8 +268,8 @@ export function ProfileView({ op }: { op: Operator }) {
                 onClick={() => setPolicy(k)}
                 className={cx("rounded-xl border p-4 text-start transition-colors", on ? "border-accent bg-accent-soft ring-1 ring-accent" : "border-line-strong hover:bg-sunken")}
               >
-                <span className={cx("block font-bold", on && "text-accent-ink")}>{p.name}</span>
-                <span className="mt-1 block text-sm text-muted">{p.short}</span>
+                <span className={cx("block font-bold", on && "text-accent-ink")}>{t(p.name)}</span>
+                <span className="mt-1 block text-sm text-muted">{t(p.short)}</span>
               </button>
             );
           })}
@@ -275,9 +279,9 @@ export function ProfileView({ op }: { op: Operator }) {
       <div className="sticky bottom-20 z-10 mt-6 flex justify-end lg:bottom-6">
         {dirty && (
           <div className="animate-rise flex items-center gap-3 rounded-2xl bg-contrast p-2 ps-4 text-on-contrast shadow-float">
-            <span className="text-sm font-semibold">יש שינויים שלא נשמרו</span>
+            <span className="text-sm font-semibold">{t("יש שינויים שלא נשמרו")}</span>
             <button type="button" onClick={save} disabled={saving} className="min-h-10 rounded-xl bg-accent px-4 text-sm font-bold text-white">
-              שמירת שינויים
+              {t("שמירת שינויים")}
             </button>
           </div>
         )}

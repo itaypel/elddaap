@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { Navigation } from "lucide-react";
-import { type Booking, type Operator, type Settings, money, shortDate, todayIso, weekday } from "@/lib/data";
-import { greeting, hoursLeft, monthLabel } from "@/lib/ops";
+import { type Booking, type Operator, type Settings, todayIso } from "@/lib/data";
+import { greeting, hoursLeft } from "@/lib/ops";
+import { useT } from "@/lib/i18n/client";
 import { completeBooking } from "@/app/actions";
 import { useAction } from "@/components/use-action";
 import { Button, Card, CardHeader, PageTitle, Stat, buttonClass } from "@/components/ui";
@@ -16,12 +17,14 @@ const noopSubscribe = () => () => {};
  * page that owns it, and only what needs a decision today is listed in full.
  */
 export function DashboardView({ op, bookings, settings }: { op: Operator; bookings: Booking[]; settings: Settings }) {
-  const hello = useSyncExternalStore(noopSubscribe, greeting, () => "שלום");
+  const t = useT();
+  const { money, shortDate, weekday } = t;
+  const hello = t(useSyncExternalStore(noopSubscribe, greeting, () => "שלום"));
   const [run, pending] = useAction();
 
   const today = todayIso();
   const month = today.slice(0, 7);
-  const monthName = monthLabel(month).split(" ")[0];
+  const monthName = t.month(Number(month.slice(5, 7)) - 1);
   const open = bookings.filter((b) => b.status === "pending");
   const thisMonth = bookings.filter((b) => b.date.startsWith(month));
   const monthBooked = thisMonth.filter((b) => b.status === "confirmed" || b.status === "awaiting_payment" || b.status === "completed");
@@ -33,26 +36,32 @@ export function DashboardView({ op, bookings, settings }: { op: Operator; bookin
   const left = open.map((b) => hoursLeft(b, settings.replyHours));
   const late = left.filter((h) => h === 0).length;
   const soonest = left.filter((h) => h > 0).length ? Math.min(...left.filter((h) => h > 0)) : null;
-  const requestsSub = late ? `${late === 1 ? "אחת" : late} באיחור, כדאי לענות עכשיו` : soonest !== null ? `הקרובה פגה בעוד ${soonest} שעות` : "אין בקשות שמחכות לכם";
+  const requestsSub = late
+    ? late === 1
+      ? t("אחת באיחור, כדאי לענות עכשיו")
+      : t("{n} באיחור, כדאי לענות עכשיו", { n: late })
+    : soonest !== null
+      ? t("הקרובה פגה בעוד {n} שעות", { n: soonest })
+      : t("אין בקשות שמחכות לכם");
 
   return (
     <>
       <PageTitle title={`${hello}, ${op.name}`} />
 
       <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat highlight href="/operator/requests" label="בקשות חדשות" value={open.length} sub={requestsSub} />
-        <Stat label={`הזמנות ב${monthName}`} value={monthBooked.length} sub={monthAwaiting ? `עוד ${monthAwaiting} ממתינות לתשלום` : "כולן שולמו"} />
-        <Stat href="/operator/income" label={`הכנסה נטו ב${monthName}`} value={money(monthNet)} sub={`אחרי עמלה של ${Math.round(settings.commission * 100)}%`} />
-        <Stat href="/operator/reviews" label="דירוג ממוצע" value={op.rating ? op.rating.toFixed(1) : "—"} sub={`${op.reviewsCount} ביקורות מאומתות`} />
+        <Stat highlight href="/operator/requests" label={t("בקשות חדשות")} value={open.length} sub={requestsSub} />
+        <Stat label={t("הזמנות ב{month}", { month: monthName })} value={monthBooked.length} sub={monthAwaiting ? t("עוד {n} ממתינות לתשלום", { n: monthAwaiting }) : t("כולן שולמו")} />
+        <Stat href="/operator/income" label={t("הכנסה נטו ב{month}", { month: monthName })} value={money(monthNet)} sub={t("אחרי עמלה של {pct}%", { pct: Math.round(settings.commission * 100) })} />
+        <Stat href="/operator/reviews" label={t("דירוג ממוצע")} value={op.rating ? op.rating.toFixed(1) : "—"} sub={t("{n} ביקורות מאומתות", { n: op.reviewsCount })} />
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_360px] lg:items-start">
         <Card className="p-5">
           <CardHeader
-            title="האירועים הקרובים"
+            title={t("האירועים הקרובים")}
             action={
               <Link href="/operator/calendar" className="flex min-h-11 items-center text-sm font-semibold text-accent-ink hover:underline">
-                ליומן
+                {t("ליומן")}
               </Link>
             }
           />
@@ -65,10 +74,10 @@ export function DashboardView({ op, bookings, settings }: { op: Operator; bookin
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="font-bold">
-                    {b.time} · {b.eventType} · {b.customerName}
+                    {b.time} · {t.maybe(b.eventType)} · {b.customerName}
                   </p>
                   <p className="text-sm text-muted">
-                    {b.city} · {b.pkg.name} · {b.kids} ילדים
+                    {b.city} · {b.pkg.name} · {t("{n} ילדים", { n: b.kids })}
                   </p>
                 </div>
                 <a
@@ -78,18 +87,18 @@ export function DashboardView({ op, bookings, settings }: { op: Operator; bookin
                   className="flex min-h-11 items-center gap-1.5 rounded-xl border border-line-strong px-3 text-sm font-semibold hover:bg-sunken"
                 >
                   <Navigation aria-hidden className="size-4" />
-                  ניווט
+                  {t("ניווט")}
                 </a>
               </li>
             ))}
-            {upcoming.length === 0 && <li className="py-6 text-center text-muted">אין אירועים מאושרים בקרוב</li>}
+            {upcoming.length === 0 && <li className="py-6 text-center text-muted">{t("אין אירועים מאושרים בקרוב")}</li>}
           </ul>
         </Card>
 
         <Card className="p-5">
-          <CardHeader title="דורש טיפול" />
+          <CardHeader title={t("דורש טיפול")} />
           {toComplete.length === 0 && unanswered === 0 ? (
-            <p className="mt-3 text-[15px] text-muted">הכול מטופל. אין משהו שמחכה לכם כרגע.</p>
+            <p className="mt-3 text-[15px] text-muted">{t("הכול מטופל. אין משהו שמחכה לכם כרגע.")}</p>
           ) : (
             <ul className="mt-2 divide-y divide-line">
               {toComplete.map((b) => (
@@ -97,25 +106,25 @@ export function DashboardView({ op, bookings, settings }: { op: Operator; bookin
                   <div className="min-w-0">
                     <p className="truncate font-bold">{b.customerName}</p>
                     <p className="text-[13px] text-muted">
-                      {b.eventType} · {weekday(b.date)} {shortDate(b.date)} · התקיים
+                      {t.maybe(b.eventType)} · {weekday(b.date)} {shortDate(b.date)} · {t("התקיים")}
                     </p>
                   </div>
-                  <Button variant="secondary" size="sm" className="shrink-0" disabled={pending} onClick={() => run(() => completeBooking(b.id), { success: `#${b.id} סומנה כהושלמה. הלקוח יתבקש לדרג.` })}>
-                    סימון כהושלמה
+                  <Button variant="secondary" size="sm" className="shrink-0" disabled={pending} onClick={() => run(() => completeBooking(b.id), { success: t("#{id} סומנה כהושלמה. הלקוח יתבקש לדרג.", { id: b.id }) })}>
+                    {t("סימון כהושלמה")}
                   </Button>
                 </li>
               ))}
               {unanswered > 0 && (
                 <li className="flex items-center justify-between gap-3 py-3">
-                  <p className="text-[15px]">{unanswered === 1 ? "ביקורת אחת מחכה לתגובה שלכם" : `${unanswered} ביקורות מחכות לתגובה שלכם`}</p>
+                  <p className="text-[15px]">{unanswered === 1 ? t("ביקורת אחת מחכה לתגובה שלכם") : t("{n} ביקורות מחכות לתגובה שלכם", { n: unanswered })}</p>
                   <Link href="/operator/reviews" className={buttonClass("secondary", "sm", "shrink-0")}>
-                    לדירוגים
+                    {t("לדירוגים")}
                   </Link>
                 </li>
               )}
             </ul>
           )}
-          {toComplete.length > 0 && <p className="mt-2 text-[13px] leading-relaxed text-muted">סימון כהושלמה מאפשר ללקוח לדרג ומכניס את התשלום להעברה הקרובה.</p>}
+          {toComplete.length > 0 && <p className="mt-2 text-[13px] leading-relaxed text-muted">{t("סימון כהושלמה מאפשר ללקוח לדרג ומכניס את התשלום להעברה הקרובה.")}</p>}
         </Card>
       </div>
     </>

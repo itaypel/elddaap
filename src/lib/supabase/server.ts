@@ -23,7 +23,7 @@ export async function supabaseServer() {
   });
 }
 
-/** Cookie-less anonymous client for public catalog reads, so those pages can be cached. */
+/** Cookie-less anonymous client for public catalog reads. */
 export function supabasePublic() {
   return createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
 }

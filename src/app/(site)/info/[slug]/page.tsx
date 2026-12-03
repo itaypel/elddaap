@@ -1,91 +1,81 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { cancellationPolicies } from "@/lib/data";
+import { Languages } from "lucide-react";
+import { getSettings } from "@/lib/db";
+import type { Settings } from "@/lib/data";
+import { getT } from "@/lib/i18n/server";
+import type { T } from "@/lib/i18n/translate";
+import { Terms } from "../_legal/terms";
+import { Cancellation } from "../_legal/cancellation";
+import { Privacy } from "../_legal/privacy";
+import { AccessibilityStatement } from "../_legal/accessibility";
+import { ContactBlock } from "../_legal/shared";
 
-const pages: Record<string, { title: string; body: React.ReactNode }> = {
-  terms: {
-    title: "תנאי שימוש",
-    body: (
-      <>
-        <p>הפעילו היא פלטפורמה שמחברת בין לקוחות לבין מפעילים עצמאיים של הפעלות לילדים. ההזמנה נעשית מול המפעיל, והפלטפורמה מנהלת את הבקשה, האישור והתשלום.</p>
-        <h2>איך נוצרת הזמנה</h2>
-        <p>שליחת בקשה אינה מחייבת. ההזמנה נסגרת רק אחרי שהמפעיל מאשר את המועד והלקוח משלם מקדמה של 30% מהמחיר. היתרה משולמת לפי התנאים שמופיעים בעמוד התשלום.</p>
-        <h2>אחריות</h2>
-        <p>המפעיל אחראי לביצוע ההפעלה, לבטיחות ולעמידה בדרישות הרישוי והביטוח. הפלטפורמה בודקת מסמכים לפני שפרופיל עולה לאתר ומטפלת בתלונות.</p>
-        <p className="note">גרסת הדגמה. נוסח משפטי מלא ייכתב לפני השקה, כולל גילוי נאות לפי חוק הגנת הצרכן.</p>
-      </>
-    ),
-  },
-  cancellation: {
-    title: "מדיניות ביטולים והחזרים",
-    body: (
-      <>
-        <p>כל מפעיל בוחר אחת משלוש מדיניויות ביטול. המדיניות מופיעה בכרטיס המפעיל ובעמוד ההזמנה לפני השליחה.</p>
-        {Object.values(cancellationPolicies).map((p) => (
-          <section key={p.name}>
-            <h2>מדיניות {p.name}</h2>
-            <ul>
-              {p.rules.map((r) => (
-                <li key={r}>{r}</li>
-              ))}
-            </ul>
-          </section>
-        ))}
-        <p>בקשה שעדיין לא אושרה אפשר לבטל בכל רגע בלי עלות. החזרים מבוצעים לאמצעי התשלום המקורי תוך 14 ימי עסקים.</p>
-      </>
-    ),
-  },
-  privacy: {
-    title: "מדיניות פרטיות",
-    body: (
-      <>
-        <p>אנחנו אוספים רק את המידע שנדרש כדי לנהל הזמנה: שם, טלפון, אימייל, כתובת האירוע ופרטים על הילדים (מספר וטווח גילאים). פרטי כרטיס האשראי מעובדים אצל ספק הסליקה ולא נשמרים אצלנו.</p>
-        <h2>תמונות של ילדים</h2>
-        <p>תמונות שבהן מזוהים ילדים לא מתפרסמות בלי הסכמה בכתב של ההורים או המוסד, ועוברות בדיקה ידנית לפני פרסום.</p>
-        <p className="note">גרסת הדגמה. נוסח מלא ייכתב לפני השקה.</p>
-      </>
-    ),
-  },
-  accessibility: {
-    title: "הצהרת נגישות",
-    body: (
-      <>
-        <p>האתר נבנה לפי הנחיות WCAG 2.2 ברמה AA: ניגודיות של 4.5:1 לפחות לטקסט, ניווט מלא במקלדת עם פוקוס נראה, תוויות לכל שדה, תמיכה בהגדלת טקסט ובקוראי מסך, והתחשבות בהגדרת הפחתת תנועה.</p>
-        <p>נתקלתם בבעיית נגישות? כתבו לנו ונטפל בה.</p>
-      </>
-    ),
-  },
+/*
+  The terms, privacy, cancellation and accessibility documents are written and reviewed in Hebrew,
+  and the Hebrew text is the binding one. English and Russian readers get a note saying so above the
+  Hebrew document; everything around it (title, navigation, the contact page) is translated.
+*/
+const pages: Record<string, { title: string; legal: boolean; body: (s: Settings, t: T) => React.ReactNode }> = {
+  terms: { title: "תקנון ותנאי שימוש", legal: true, body: (s) => <Terms s={s} /> },
+  cancellation: { title: "מדיניות ביטולים והחזרים", legal: true, body: () => <Cancellation /> },
+  privacy: { title: "מדיניות פרטיות", legal: true, body: () => <Privacy /> },
+  accessibility: { title: "הצהרת נגישות", legal: true, body: () => <AccessibilityStatement /> },
   contact: {
     title: "צור קשר",
-    body: (
+    legal: false,
+    body: (_s, t) => (
       <>
-        <p>שאלה על הזמנה? הכי מהיר דרך כפתור ההודעה באזור <Link href="/bookings">ההזמנות שלי</Link>.</p>
-        <p>מפעילים שרוצים להצטרף: <Link href="/operator/join">טופס ההצטרפות</Link>.</p>
-        <p>מוסדות: <Link href="/institutions">בקשה להצעות מחיר</Link>.</p>
+        <p>
+          {t("שאלה על הזמנה? הכי מהיר דרך כפתור ההודעה באזור")} <Link href="/bookings">{t("ההזמנות שלי")}</Link>.
+        </p>
+        <p>
+          {t("מפעילים שרוצים להצטרף:")} <Link href="/operator/join">{t("טופס ההצטרפות")}</Link>.
+        </p>
+        <p>
+          {t("מוסדות:")} <Link href="/institutions">{t("בקשה להצעות מחיר")}</Link>.
+        </p>
+        <h2>{t("פרטי התקשרות")}</h2>
+        <ContactBlock t={t} />
+        <p>
+          {t("בעיית נגישות? פרטי הממונה על הנגישות ב")}
+          <Link href="/info/accessibility">{t("הצהרת הנגישות")}</Link>.
+        </p>
       </>
     ),
   },
 };
 
-export function generateStaticParams() {
-  return Object.keys(pages).map((slug) => ({ slug }));
-}
-
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  return { title: pages[slug]?.title ?? "מידע" };
+  const t = await getT();
+  return { title: t(pages[slug]?.title ?? "מידע") };
 }
 
 export default async function InfoPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const page = pages[slug];
   if (!page) notFound();
+  const t = await getT();
+  const hebrewOnly = page.legal && t.locale !== "he";
+  // Commission, deposit and payout figures in the terms come from the admin settings
+  const settings = await getSettings();
   return (
     <article className="mx-auto max-w-2xl px-4 pt-10 sm:px-6">
-      <h1 className="text-[32px] font-extrabold tracking-tight">{page.title}</h1>
-      <div className="mt-6 flex flex-col gap-4 text-[17px] leading-relaxed [&_.note]:rounded-xl [&_.note]:bg-sunken [&_.note]:p-4 [&_.note]:text-[15px] [&_.note]:text-muted [&_a]:font-semibold [&_a]:text-accent-ink [&_a]:underline-offset-4 hover:[&_a]:underline [&_h2]:mt-4 [&_h2]:text-xl [&_h2]:font-bold [&_ul]:list-disc [&_ul]:ps-6">
-        {page.body}
+      <h1 className="text-[32px] font-extrabold tracking-tight">{t(page.title)}</h1>
+      {hebrewOnly && (
+        <p className="mt-4 flex gap-3 rounded-xl bg-accent-soft p-4 text-[15px] leading-relaxed text-accent-ink">
+          <Languages aria-hidden className="mt-0.5 size-5 shrink-0" />
+          <span>{t("המסמך הזה זמין בעברית בלבד, והנוסח העברי הוא המחייב. לשאלות עליו אפשר לפנות אלינו בכל שפה.")}</span>
+        </p>
+      )}
+      <div
+        dir={hebrewOnly ? "rtl" : undefined}
+        lang={hebrewOnly ? "he" : undefined}
+        className="mt-6 flex flex-col gap-4 text-[17px] leading-relaxed [&_.note]:rounded-xl [&_.note]:bg-sunken [&_.note]:p-4 [&_.note]:text-[15px] [&_.note]:text-muted [&_a]:font-semibold [&_a]:text-accent-ink [&_a]:underline [&_a]:underline-offset-4 [&_h2]:mt-4 [&_h2]:text-xl [&_h2]:font-bold [&_li]:mt-1 [&_ol]:ps-6 [&_ul]:list-disc [&_ul]:ps-6"
+      >
+        {page.body(settings, t)}
       </div>
     </article>
   );

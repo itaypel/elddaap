@@ -8,6 +8,8 @@ import { signOut } from "./session";
 import { Logo } from "./brand";
 import { buttonClass, cx } from "./ui";
 import { useStore } from "@/lib/store";
+import { useT } from "@/lib/i18n/client";
+import { LanguageInline, LanguageMenu } from "./language-switcher";
 
 const nav = [
   { href: "/search", label: "חיפוש הפעלות" },
@@ -16,13 +18,14 @@ const nav = [
 ];
 
 export function SiteHeader() {
+  const t = useT();
   const pathname = usePathname();
   return (
     <header className="glass sticky top-0 z-40 border-b border-line bg-card/85 backdrop-blur-xl backdrop-saturate-150">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
         <div className="flex items-center gap-8">
           <Logo />
-          <nav aria-label="ראשי" className="hidden md:block">
+          <nav aria-label={t("ראשי")} className="hidden md:block">
             <ul className="flex items-center gap-1">
               {nav.map((n) => {
                 const active = pathname === n.href || (n.href !== "/#how" && pathname.startsWith(n.href));
@@ -36,7 +39,7 @@ export function SiteHeader() {
                         active ? "bg-accent-soft font-semibold text-accent-ink" : "text-muted hover:text-ink",
                       )}
                     >
-                      {n.label}
+                      {t(n.label)}
                     </Link>
                   </li>
                 );
@@ -58,20 +61,28 @@ function Avatar({ name, url, size = "size-9" }: { name?: string; url?: string | 
 }
 
 function HeaderActions() {
+  const t = useT();
   const session = useStore((s) => s.session);
   const router = useRouter();
   const pathname = usePathname();
 
-  if (session.status === "loading") return <div className="h-10 w-28" aria-hidden />;
+  if (session.status === "loading")
+    return (
+      <div className="flex items-center gap-2">
+        <LanguageMenu />
+        <div className="h-10 w-20" aria-hidden />
+      </div>
+    );
 
   if (session.status === "signedOut") {
     return (
-      <div className="flex items-center gap-2 sm:gap-3">
+      <div className="flex items-center gap-1 sm:gap-3">
+        <LanguageMenu />
         <Link href="/operator/join" className="hidden min-h-10 items-center rounded-lg px-2 text-[15px] font-semibold text-accent-ink hover:underline sm:flex">
-          הצטרפות כמפעיל
+          {t("הצטרפות כמפעיל")}
         </Link>
         <Link href={`/login?next=${encodeURIComponent(pathname === "/" ? "/bookings" : pathname)}`} className={buttonClass("contrast", "sm")}>
-          כניסה
+          {t("כניסה")}
         </Link>
       </div>
     );
@@ -79,28 +90,29 @@ function HeaderActions() {
 
   const op = session.operator;
   return (
-    <div className="flex items-center gap-2 sm:gap-3">
+    <div className="flex items-center gap-1 sm:gap-3">
+      <LanguageMenu />
       {op ? (
         <Link href="/operator" className="hidden min-h-10 items-center gap-1.5 rounded-lg px-2 text-[15px] font-semibold text-accent-ink hover:underline sm:flex">
           <Store aria-hidden className="size-4" />
-          אזור המפעילים
+          {t("אזור המפעילים")}
         </Link>
       ) : (
         <Link href="/operator/join" className="hidden min-h-10 items-center rounded-lg px-2 text-[15px] font-semibold text-accent-ink hover:underline lg:flex">
-          הצטרפות כמפעיל
+          {t("הצטרפות כמפעיל")}
         </Link>
       )}
       <div className="hidden md:block">
         <Link href="/bookings" className={buttonClass("contrast", "sm", "relative")}>
-          ההזמנות שלי
+          {t("ההזמנות שלי")}
           {session.unread > 0 && (
-            <span className="absolute -top-1.5 -start-1.5 grid min-w-5 place-items-center rounded-full bg-danger px-1 text-[11px] font-bold leading-5 text-white" aria-label={`${session.unread} התראות חדשות`}>
+            <span className="absolute -top-1.5 -start-1.5 grid min-w-5 place-items-center rounded-full bg-danger px-1 text-[11px] font-bold leading-5 text-white" aria-label={t("{n} התראות חדשות", { n: session.unread })}>
               {session.unread}
             </span>
           )}
         </Link>
       </div>
-      <button type="button" popoverTarget="account-menu" className="grid size-11 place-items-center rounded-full" aria-label={`החשבון של ${session.name ?? ""}`}>
+      <button type="button" popoverTarget="account-menu" className="grid size-11 place-items-center rounded-full" aria-label={t("החשבון של {name}", { name: session.name ?? "" })}>
         <Avatar name={session.name} url={session.avatarUrl} />
       </button>
       <div
@@ -112,7 +124,7 @@ function HeaderActions() {
           <Avatar name={session.name} url={session.avatarUrl} size="size-10" />
           <div className="min-w-0">
             <p className="truncate font-bold">{session.name}</p>
-            <p className="truncate text-[13px] text-muted" dir="ltr" style={{ textAlign: "right" }}>
+            <p className="truncate text-[13px] text-muted" dir="ltr" style={{ textAlign: t.dir === "rtl" ? "right" : "left" }}>
               {session.email}
             </p>
           </div>
@@ -121,20 +133,20 @@ function HeaderActions() {
           <li>
             <Link href="/bookings" className="flex min-h-11 items-center gap-3 rounded-xl px-2 hover:bg-sunken">
               <CalendarCheck aria-hidden className="size-[18px] text-muted" />
-              ההזמנות שלי
+              {t("ההזמנות שלי")}
             </Link>
           </li>
           <li>
             <Link href={op ? "/operator" : "/operator/join"} className="flex min-h-11 items-center gap-3 rounded-xl px-2 hover:bg-sunken">
               <Store aria-hidden className="size-[18px] text-muted" />
-              {op ? "אזור המפעילים" : "הצטרפות כמפעיל"}
+              {t(op ? "אזור המפעילים" : "הצטרפות כמפעיל")}
             </Link>
           </li>
           {session.isAdmin && (
             <li>
               <Link href="/admin" className="flex min-h-11 items-center gap-3 rounded-xl px-2 hover:bg-sunken">
                 <Shield aria-hidden className="size-[18px] text-muted" />
-                ניהול
+                {t("ניהול")}
               </Link>
             </li>
           )}
@@ -149,7 +161,7 @@ function HeaderActions() {
               className="flex min-h-11 w-full items-center gap-3 rounded-xl px-2 text-start hover:bg-sunken"
             >
               <LogOut aria-hidden className="size-[18px] text-muted rtl:-scale-x-100" />
-              יציאה
+              {t("יציאה")}
             </button>
           </li>
         </ul>
@@ -167,24 +179,25 @@ const tabs = [
 
 /** Bottom tab bar on compact widths: top-level sections stay one thumb away. */
 export function CustomerTabBar() {
+  const t = useT();
   const pathname = usePathname();
   const unread = useStore((s) => s.session.unread);
   return (
-    <nav aria-label="ניווט ראשי" className="glass pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-line bg-card/90 backdrop-blur-xl md:hidden">
+    <nav aria-label={t("ניווט ראשי")} className="glass pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-line bg-card/90 backdrop-blur-xl md:hidden">
       <ul className="mx-auto grid max-w-md grid-cols-4">
-        {tabs.map((t) => {
-          const active = t.match(pathname);
-          const Icon = t.icon;
+        {tabs.map((tab) => {
+          const active = tab.match(pathname);
+          const Icon = tab.icon;
           return (
-            <li key={t.href}>
+            <li key={tab.href}>
               <Link
-                href={t.href}
+                href={tab.href}
                 aria-current={active ? "page" : undefined}
                 className={cx("relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold", active ? "text-accent-ink" : "text-muted")}
               >
                 <Icon aria-hidden className="size-6" strokeWidth={active ? 2.3 : 1.8} />
-                {t.label}
-                {t.href === "/bookings" && unread > 0 && (
+                {t(tab.label)}
+                {tab.href === "/bookings" && unread > 0 && (
                   <span className="absolute top-1.5 start-[calc(50%+6px)] grid min-w-4.5 place-items-center rounded-full bg-danger px-1 text-[10px] font-bold leading-4.5 text-white">
                     {unread}
                   </span>
@@ -200,48 +213,54 @@ export function CustomerTabBar() {
 
 /** Minimal header for focused flows (booking, payment, rating): one way back, nothing else. */
 export function FlowHeader({ backHref, backLabel, secure }: { backHref?: string; backLabel?: string; secure?: boolean }) {
+  const t = useT();
   return (
     <header className="border-b border-line bg-card">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
         <Logo />
-        {secure ? (
-          <span className="flex items-center gap-1.5 text-sm text-muted">
-            <Lock aria-hidden className="size-4" />
-            תשלום מאובטח
-          </span>
-        ) : backHref ? (
-          <Link href={backHref} className="flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-[15px] font-semibold text-accent-ink hover:underline">
-            <ArrowRight aria-hidden className="size-4" />
-            {backLabel}
-          </Link>
-        ) : null}
+        <div className="flex items-center gap-1 sm:gap-2">
+          <LanguageMenu />
+          {secure ? (
+            <span className="flex items-center gap-1.5 text-sm text-muted">
+              <Lock aria-hidden className="size-4" />
+              {t("תשלום מאובטח")}
+            </span>
+          ) : backHref ? (
+            <Link href={backHref} className="flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-[15px] font-semibold text-accent-ink hover:underline">
+              <ArrowRight aria-hidden className="size-4 ltr:-scale-x-100" />
+              {backLabel && t(backLabel)}
+            </Link>
+          ) : null}
+        </div>
       </div>
     </header>
   );
 }
 
 export function SiteFooter() {
+  const t = useT();
   const isAdmin = useStore((s) => s.session.isAdmin);
   const cols = [
     { title: "לקוחות", links: [["/search", "חיפוש הפעלות"], ["/bookings", "ההזמנות שלי"], ["/#how", "איך זה עובד"], ["/institutions", "למוסדות"]] },
     { title: "מפעילים", links: [["/operator/join", "הצטרפות"], ["/operator", "כניסה למפעילים"], ["/operator/join#plans", "מסלולים ומחירים"]] },
-    { title: "מידע", links: [["/info/terms", "תנאי שימוש"], ["/info/cancellation", "מדיניות ביטולים והחזרים"], ["/info/privacy", "מדיניות פרטיות"], ["/info/accessibility", "הצהרת נגישות"], ["/info/contact", "צור קשר"]] },
+    { title: "מידע", links: [["/info/terms", "תקנון ותנאי שימוש"], ["/info/cancellation", "מדיניות ביטולים והחזרים"], ["/info/privacy", "מדיניות פרטיות"], ["/info/accessibility", "הצהרת נגישות"], ["/info/contact", "צור קשר"]] },
   ];
   return (
     <footer className="mt-20 border-t border-line bg-card pb-20 md:pb-0">
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.4fr_repeat(3,1fr)]">
         <div>
           <Logo />
-          <p className="mt-3 text-[15px] text-muted">כל ההפעלות לילדים, במקום אחד.</p>
+          <p className="mt-3 text-[15px] text-muted">{t("כל ההפעלות לילדים, במקום אחד.")}</p>
+          <LanguageInline className="mt-4 -ms-1" />
         </div>
         {cols.map((c) => (
-          <nav key={c.title} aria-label={c.title}>
-            <h2 className="text-[15px] font-bold">{c.title}</h2>
+          <nav key={c.title} aria-label={t(c.title)}>
+            <h2 className="text-[15px] font-bold">{t(c.title)}</h2>
             <ul className="mt-3 flex flex-col">
               {c.links.map(([href, label]) => (
                 <li key={href}>
                   <Link href={href} className="flex min-h-9 items-center text-[15px] text-muted hover:text-ink">
-                    {label}
+                    {t(label)}
                   </Link>
                 </li>
               ))}
@@ -251,9 +270,9 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-line">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-5 text-sm text-muted sm:px-6">
-          <p>© 2026 הפעילו · כל המחירים כוללים מע״מ</p>
+          <p>© 2026 AllPlay · {t("כל המחירים כוללים מע״מ")}</p>
           <Link href={isAdmin ? "/admin" : "/login?next=%2Fadmin"} className="font-semibold text-muted hover:text-ink">
-            כניסה לניהול
+            {t("כניסה לניהול")}
           </Link>
         </div>
       </div>

@@ -8,17 +8,12 @@ import {
   type Operator,
   type Profile,
   cancellationPolicies,
-  dayLabel,
-  durationText,
   eventTypes,
   locationTypes,
-  money,
-  pre,
-  shortDate,
   plusDays,
   todayIso,
-  weekday,
 } from "@/lib/data";
+import { useT } from "@/lib/i18n/client";
 import { useStore } from "@/lib/store";
 import { requestBooking } from "@/app/actions";
 import { OperatorMedia } from "@/components/brand";
@@ -26,9 +21,10 @@ import { FlowHeader } from "@/components/site-chrome";
 import { Button, Card, Checkbox, ChoiceTile, DefinitionRow, Field, Input, Select, Textarea, cx } from "@/components/ui";
 
 export function Stepper({ current }: { current: 1 | 2 | 3 }) {
+  const t = useT();
   const steps = ["פרטי האירוע", "אישור המפעיל", "תשלום מקדמה"];
   return (
-    <ol className="flex flex-wrap gap-2" aria-label="שלבי ההזמנה">
+    <ol className="flex flex-wrap gap-2" aria-label={t("שלבי ההזמנה")}>
       {steps.map((s, i) => {
         const n = i + 1;
         const active = n === current;
@@ -43,7 +39,7 @@ export function Stepper({ current }: { current: 1 | 2 | 3 }) {
             )}
           >
             <span className={cx("grid size-6 place-items-center rounded-full text-xs tabular", active ? "bg-on-contrast text-contrast" : "bg-sunken text-ink")}>{n}</span>
-            {s}
+            {t(s)}
           </li>
         );
       })}
@@ -55,6 +51,8 @@ const phoneOk = (p: string) => /^0\d{1,2}-?\d{7}$/.test(p.replace(/\s/g, ""));
 const emailOk = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 
 export function BookView({ op, profile, deposit: depositRate }: { op: Operator; profile: Profile | null; deposit: number }) {
+  const t = useT();
+  const money = t.money;
   const params = useSearchParams();
   const router = useRouter();
   const toast = useStore((s) => s.toast);
@@ -96,12 +94,12 @@ export function BookView({ op, profile, deposit: depositRate }: { op: Operator; 
   const city = form.address.split(",").pop()?.trim() || "—";
 
   const errors: Record<string, string> = {};
-  if (!form.address.trim()) errors.address = "הוסיפו כתובת כדי שהמפעיל יוכל לחשב זמן הגעה";
-  if (!form.name.trim()) errors.name = "הוסיפו שם מלא";
-  if (!phoneOk(form.phone)) errors.phone = "מספר נייד בפורמט 050-0000000";
-  if (!emailOk(form.email)) errors.email = "כתובת אימייל לא תקינה";
-  if (form.kind === "institution" && !form.org.trim()) errors.org = "הוסיפו את שם המוסד לחשבונית";
-  if (!form.terms) errors.terms = "צריך לאשר את תנאי ההזמנה כדי לשלוח";
+  if (!form.address.trim()) errors.address = t("הוסיפו כתובת כדי שהמפעיל יוכל לחשב זמן הגעה");
+  if (!form.name.trim()) errors.name = t("הוסיפו שם מלא");
+  if (!phoneOk(form.phone)) errors.phone = t("מספר נייד בפורמט 050-0000000");
+  if (!emailOk(form.email)) errors.email = t("כתובת אימייל לא תקינה");
+  if (form.kind === "institution" && !form.org.trim()) errors.org = t("הוסיפו את שם המוסד לחשבונית");
+  if (!form.terms) errors.terms = t("צריך לאשר את תנאי ההזמנה כדי לשלוח");
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -134,7 +132,7 @@ export function BookView({ op, profile, deposit: depositRate }: { op: Operator; 
         toast(res.error, "danger");
         return;
       }
-      toast(`הבקשה נשלחה ${pre("ל", op.name)}`);
+      toast(t("הבקשה נשלחה ל{name}", { name: op.name }));
       router.push(`/bookings?new=${res.data}`);
     });
   };
@@ -151,7 +149,7 @@ export function BookView({ op, profile, deposit: depositRate }: { op: Operator; 
     <>
       <FlowHeader backHref={`/operators/${op.slug}?date=${date}`} backLabel="חזרה לכרטיס המפעיל" />
       <main id="main" className="mx-auto max-w-6xl px-4 pt-8 sm:px-6">
-        <h1 className="text-[28px] font-extrabold tracking-tight sm:text-[34px]">בקשת הזמנה</h1>
+        <h1 className="text-[28px] font-extrabold tracking-tight sm:text-[34px]">{t("בקשת הזמנה")}</h1>
         <div className="mt-4">
           <Stepper current={1} />
         </div>
@@ -159,26 +157,28 @@ export function BookView({ op, profile, deposit: depositRate }: { op: Operator; 
         <form ref={formRef} onSubmit={submit} noValidate className="mt-6 grid gap-5 lg:grid-cols-[1fr_340px] lg:items-start">
           <div className="flex flex-col gap-4">
             <Card className="p-5">
-              <h2 className="text-lg font-bold">פרטי האירוע</h2>
+              <h2 className="text-lg font-bold">{t("פרטי האירוע")}</h2>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                <Field label="סוג האירוע" htmlFor="eventType">
+                <Field label={t("סוג האירוע")} htmlFor="eventType">
                   <Select id="eventType" name="eventType" value={form.eventType} onChange={(e) => set("eventType", e.target.value)}>
-                    {eventTypes.map((t) => (
-                      <option key={t}>{t}</option>
+                    {eventTypes.map((ev) => (
+                      <option key={ev} value={ev}>
+                        {t(ev)}
+                      </option>
                     ))}
                   </Select>
                 </Field>
-                <Field label="תאריך ושעה" htmlFor="when" hint={<Link href={`/operators/${op.slug}?date=${date}`} className="font-semibold text-accent-ink hover:underline">שינוי מועד</Link>}>
-                  <Input id="when" readOnly value={`${dayLabel(date)} · ${time}`} className="bg-sunken" />
+                <Field label={t("תאריך ושעה")} htmlFor="when" hint={<Link href={`/operators/${op.slug}?date=${date}`} className="font-semibold text-accent-ink hover:underline">{t("שינוי מועד")}</Link>}>
+                  <Input id="when" readOnly value={`${t.dayLabel(date)} · ${time}`} className="bg-sunken" />
                 </Field>
-                <Field label="כתובת האירוע" htmlFor="address" className="sm:col-span-2">
-                  <Input id="address" name="address" autoComplete="street-address" placeholder="רחוב, מספר ועיר. למשל: הרימון 12, רעננה" value={form.address} onChange={(e) => set("address", e.target.value)} {...invalid("address")} />
+                <Field label={t("כתובת האירוע")} htmlFor="address" className="sm:col-span-2">
+                  <Input id="address" name="address" autoComplete="street-address" placeholder={t("רחוב, מספר ועיר. למשל: הרימון 12, רעננה")} value={form.address} onChange={(e) => set("address", e.target.value)} {...invalid("address")} />
                   {err("address")}
                 </Field>
-                <Field label="מספר ילדים" htmlFor="kids">
+                <Field label={t("מספר ילדים")} htmlFor="kids">
                   <Input id="kids" name="kids" type="number" inputMode="numeric" min={1} value={form.kids} onChange={(e) => set("kids", e.target.value)} />
                 </Field>
-                <Field label="טווח גילאים" htmlFor="ageRange">
+                <Field label={t("טווח גילאים")} htmlFor="ageRange">
                   <Select id="ageRange" name="ageRange" value={form.ageRange} onChange={(e) => set("ageRange", e.target.value)}>
                     {["3–5", "4–6", "6–8", "8–10", "10–12", "12–14"].map((a) => (
                       <option key={a}>{a}</option>
@@ -187,70 +187,70 @@ export function BookView({ op, profile, deposit: depositRate }: { op: Operator; 
                 </Field>
               </div>
               <fieldset className="mt-4">
-                <legend className="mb-1.5 text-sm font-semibold">איפה תתקיים ההפעלה</legend>
+                <legend className="mb-1.5 text-sm font-semibold">{t("איפה תתקיים ההפעלה")}</legend>
                 <div className="flex flex-wrap gap-2">
                   {locationTypes
                     .filter((l) => op.locations.includes(l.id))
                     .map((l) => (
                       <ChoiceTile key={l.id} name="location" value={l.id} checked={form.location === l.id} onSelect={() => set("location", l.id)}>
-                        {l.short}
+                        {t(l.short)}
                       </ChoiceTile>
                     ))}
                 </div>
               </fieldset>
-              <Field label="הערות למפעיל" htmlFor="notes" className="mt-4">
-                <Textarea id="notes" name="notes" value={form.notes} onChange={(e) => set("notes", e.target.value)} placeholder="אלרגיות, צרכי נגישות, חניה, שם חתן או כלת השמחה" />
+              <Field label={t("הערות למפעיל")} htmlFor="notes" className="mt-4">
+                <Textarea id="notes" name="notes" value={form.notes} onChange={(e) => set("notes", e.target.value)} placeholder={t("אלרגיות, צרכי נגישות, חניה, שם חתן או כלת השמחה")} />
               </Field>
             </Card>
 
             <Card className="p-5">
-              <h2 className="text-lg font-bold">מי מזמין</h2>
+              <h2 className="text-lg font-bold">{t("מי מזמין")}</h2>
               <div className="mt-4 flex flex-wrap gap-2">
                 <ChoiceTile name="kind" value="parent" checked={form.kind === "parent"} onSelect={() => set("kind", "parent")}>
-                  הורה או משפחה
+                  {t("הורה או משפחה")}
                 </ChoiceTile>
                 <ChoiceTile name="kind" value="institution" checked={form.kind === "institution"} onSelect={() => set("kind", "institution")}>
-                  מוסד, רשות או ארגון
+                  {t("מוסד, רשות או ארגון")}
                 </ChoiceTile>
               </div>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 {form.kind === "institution" && (
                   <>
-                    <Field label="שם המוסד או הארגון" htmlFor="org">
+                    <Field label={t("שם המוסד או הארגון")} htmlFor="org">
                       <Input id="org" name="org" autoComplete="organization" value={form.org} onChange={(e) => set("org", e.target.value)} {...invalid("org")} />
                       {err("org")}
                     </Field>
-                    <Field label="ח.פ. או מספר מוסד (לחשבונית)" htmlFor="orgId">
+                    <Field label={t("ח.פ. או מספר מוסד (לחשבונית)")} htmlFor="orgId">
                       <Input id="orgId" name="orgId" inputMode="numeric" value={form.orgId} onChange={(e) => set("orgId", e.target.value)} />
                     </Field>
                   </>
                 )}
-                <Field label={form.kind === "institution" ? "איש קשר" : "שם מלא"} htmlFor="name">
+                <Field label={t(form.kind === "institution" ? "איש קשר" : "שם מלא")} htmlFor="name">
                   <Input id="name" name="name" autoComplete="name" value={form.name} onChange={(e) => set("name", e.target.value)} {...invalid("name")} />
                   {err("name")}
                 </Field>
-                <Field label="טלפון נייד" htmlFor="phone">
-                  <Input id="phone" name="phone" type="tel" dir="ltr" autoComplete="tel" inputMode="tel" className="text-end" value={form.phone} onChange={(e) => set("phone", e.target.value)} {...invalid("phone")} />
+                <Field label={t("טלפון נייד")} htmlFor="phone">
+                  <Input id="phone" name="phone" type="tel" dir="ltr" autoComplete="tel" inputMode="tel" className="rtl:text-end" value={form.phone} onChange={(e) => set("phone", e.target.value)} {...invalid("phone")} />
                   {err("phone")}
                 </Field>
-                <Field label="אימייל לקבלת אישורים וחשבונית" htmlFor="email" className="sm:col-span-2">
-                  <Input id="email" name="email" type="email" dir="ltr" autoComplete="email" className="text-end" value={form.email} onChange={(e) => set("email", e.target.value)} {...invalid("email")} />
+                <Field label={t("אימייל לקבלת אישורים וחשבונית")} htmlFor="email" className="sm:col-span-2">
+                  <Input id="email" name="email" type="email" dir="ltr" autoComplete="email" className="rtl:text-end" value={form.email} onChange={(e) => set("email", e.target.value)} {...invalid("email")} />
                   {err("email")}
                 </Field>
               </div>
             </Card>
 
             <Card className="p-5">
-              <h2 className="text-lg font-bold">תנאי ההזמנה</h2>
+              <h2 className="text-lg font-bold">{t("תנאי ההזמנה")}</h2>
               <dl className="mt-4 grid gap-2 sm:grid-cols-2">
                 {[
-                  ["נותן השירות", `${op.name} · עוסק מורשה`],
-                  ["מחיר כולל מע״מ", `${money(total)}, מקדמה ${Math.round(depositRate * 100)}% אחרי האישור`],
-                  ["ביטול", cancellationPolicies[op.cancellation].short],
-                  ["גשם או מזג אוויר קיצוני", "מועד חלופי בלי עלות"],
-                ].map(([t, d]) => (
-                  <div key={t} className="rounded-xl bg-sunken p-3">
-                    <dt className="text-[13px] text-muted">{t}</dt>
+                  [t("נותן השירות"), `${op.name} · ${t("עוסק מורשה")}`],
+                  [t("מחיר כולל מע״מ"), t("{amount}, מקדמה {pct}% אחרי האישור", { amount: money(total), pct: Math.round(depositRate * 100) })],
+                  [t("ביטול"), t(cancellationPolicies[op.cancellation].short)],
+                  [t("גשם או מזג אוויר קיצוני"), t("מועד חלופי בלי עלות")],
+                ].map(([term, d]) => (
+                  <div key={term} className="rounded-xl bg-sunken p-3">
+                    <dt className="text-[13px] text-muted">{term}</dt>
                     <dd className="mt-0.5 text-[15px] font-bold">{d}</dd>
                   </div>
                 ))}
@@ -263,20 +263,20 @@ export function BookView({ op, profile, deposit: depositRate }: { op: Operator; 
                   {...invalid("terms")}
                   label={
                     <>
-                      קראתי ואני מסכים/ה ל
+                      {t("קראתי ואני מסכים/ה ל")}
                       <Link href="/info/terms" className="font-semibold text-accent-ink underline-offset-4 hover:underline" target="_blank">
-                        תנאי ההזמנה
+                        {t("תנאי ההזמנה")}
                       </Link>{" "}
-                      ול
+                      {t("ול")}
                       <Link href="/info/cancellation" className="font-semibold text-accent-ink underline-offset-4 hover:underline" target="_blank">
-                        מדיניות הביטול
+                        {t("מדיניות הביטול")}
                       </Link>
                     </>
                   }
                 />
                 {err("terms")}
-                <Checkbox checked={form.photos} onChange={() => set("photos", !form.photos)} label="המפעיל רשאי לצלם את ההפעלה לשימוש פנימי בלבד. תמונות שבהן רואים ילדים לא יפורסמו בלי אישור נפרד." />
-                <Checkbox checked={form.marketing} onChange={() => set("marketing", !form.marketing)} label="אשמח לקבל עדכונים ומבצעים במייל" />
+                <Checkbox checked={form.photos} onChange={() => set("photos", !form.photos)} label={t("המפעיל רשאי לצלם את ההפעלה לשימוש פנימי בלבד. תמונות שבהן רואים ילדים לא יפורסמו בלי אישור נפרד.")} />
+                <Checkbox checked={form.marketing} onChange={() => set("marketing", !form.marketing)} label={t("אשמח לקבל עדכונים ומבצעים במייל")} />
               </div>
             </Card>
           </div>
@@ -288,22 +288,22 @@ export function BookView({ op, profile, deposit: depositRate }: { op: Operator; 
                 <div>
                   <p className="font-bold">{op.name}</p>
                   <p className="text-[13px] text-muted">
-                    חבילת {pkg.name} · {durationText(pkg.durationMin)}
+                    {t("חבילת {name}", { name: pkg.name })} · {t.duration(pkg.durationMin)}
                   </p>
                 </div>
               </div>
               <dl className="mt-4 border-t border-line pt-3">
-                <DefinitionRow term="מתי">
-                  {weekday(date)} {shortDate(date)} · {time}
+                <DefinitionRow term={t("מתי")}>
+                  {t.weekday(date)} {t.shortDate(date)} · {time}
                 </DefinitionRow>
-                <DefinitionRow term="איפה">{city}</DefinitionRow>
-                <DefinitionRow term="ילדים">
-                  {kids} · גילאי {form.ageRange}
+                <DefinitionRow term={t("איפה")}>{city}</DefinitionRow>
+                <DefinitionRow term={t("ילדים")}>
+                  {kids} · {t("גילאי {range}", { range: form.ageRange })}
                 </DefinitionRow>
               </dl>
               <dl className="mt-3 border-t border-line pt-3">
                 <DefinitionRow term={pkg.name}>{money(pkg.price)}</DefinitionRow>
-                {extraKidsCost > 0 && <DefinitionRow term={`${extraKids} ילדים נוספים`}>{money(extraKidsCost)}</DefinitionRow>}
+                {extraKidsCost > 0 && <DefinitionRow term={t("{n} ילדים נוספים", { n: extraKids })}>{money(extraKidsCost)}</DefinitionRow>}
                 {extras.map((id) => {
                   const e = op.extras.find((x) => x.id === id);
                   return e ? (
@@ -312,25 +312,25 @@ export function BookView({ op, profile, deposit: depositRate }: { op: Operator; 
                     </DefinitionRow>
                   ) : null;
                 })}
-                <DefinitionRow term="נסיעה">{money(0)}</DefinitionRow>
-                <DefinitionRow term="סה״כ" strong>
+                <DefinitionRow term={t("נסיעה")}>{money(0)}</DefinitionRow>
+                <DefinitionRow term={t("סה״כ")} strong>
                   {money(total)}
                 </DefinitionRow>
-                <DefinitionRow term="מקדמה אחרי האישור">{money(deposit)}</DefinitionRow>
+                <DefinitionRow term={t("מקדמה אחרי האישור")}>{money(deposit)}</DefinitionRow>
               </dl>
               <Button type="submit" size="lg" className="mt-4 w-full" disabled={pending}>
-                {pending ? "שולחים…" : "שליחת בקשה למפעיל"}
+                {t(pending ? "שולחים…" : "שליחת בקשה למפעיל")}
               </Button>
-              <p className="mt-2 text-center text-[13px] text-muted">לא תחויבו עכשיו</p>
-              {profile?.email && <p className="mt-1 text-center text-[13px] text-muted">מחוברים כ־{profile.email}</p>}
+              <p className="mt-2 text-center text-[13px] text-muted">{t("לא תחויבו עכשיו")}</p>
+              {profile?.email && <p className="mt-1 text-center text-[13px] text-muted">{t("מחוברים כ־{email}", { email: profile.email })}</p>}
             </Card>
             <Card className="p-5">
-              <h2 className="font-bold">מה קורה אחרי השליחה</h2>
+              <h2 className="font-bold">{t("מה קורה אחרי השליחה")}</h2>
               <ol className="mt-3 flex list-decimal flex-col gap-2 ps-5 text-sm leading-relaxed text-muted marker:font-semibold marker:text-ink">
-                <li>הבקשה נשלחת למפעיל עם כל פרטי האירוע</li>
-                <li>המפעיל מאשר, מציע מועד אחר או דוחה, תוך 24 שעות</li>
-                <li>אחרי האישור מקבלים הודעה ומשלמים מקדמה</li>
-                <li>יום לפני האירוע נשלחת תזכורת לשני הצדדים</li>
+                <li>{t("הבקשה נשלחת למפעיל עם כל פרטי האירוע")}</li>
+                <li>{t("המפעיל מאשר, מציע מועד אחר או דוחה, תוך 24 שעות")}</li>
+                <li>{t("אחרי האישור מקבלים הודעה ומשלמים מקדמה")}</li>
+                <li>{t("יום לפני האירוע נשלחת תזכורת לשני הצדדים")}</li>
               </ol>
             </Card>
           </aside>

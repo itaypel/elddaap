@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
+import { getT } from "@/lib/i18n/server";
 import { notFound } from "next/navigation";
 import { getAdminData, getProfile } from "@/lib/db";
 import { AdminNav } from "@/components/admin-chrome";
 
-export const metadata: Metadata = { title: { default: "ניהול", template: "%s · ניהול הפעילו" }, robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: { default: t("ניהול"), template: `%s · ${t("ניהול AllPlay")}` }, robots: { index: false } };
+}
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const profile = await getProfile();

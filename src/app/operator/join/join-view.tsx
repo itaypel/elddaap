@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { Check, CircleCheckBig, Eye, EyeOff, FileText, Loader2, Plus, Trash2 } from "lucide-react";
-import { categories, durationText, locationTypes, regions } from "@/lib/data";
+import { categories, locationTypes, regions } from "@/lib/data";
+import { useT } from "@/lib/i18n/client";
+import { LanguageMenu } from "@/components/language-switcher";
 import { DOCS_BUCKET, randomName } from "@/lib/photos";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { supabaseConfigured } from "@/lib/supabase/env";
@@ -51,7 +53,7 @@ function mobile(raw: string) {
   return /^05\d{8}$/.test(d) ? `${d.slice(0, 3)}-${d.slice(3)}` : null;
 }
 
-/** Supabase auth errors in plain Hebrew. */
+/** Supabase auth errors in plain words (Hebrew keys, translated where shown). */
 function explainAuth(message: string) {
   const m = message.toLowerCase();
   if (m.includes("already registered") || m.includes("already been registered")) return "שם המשתמש הזה תפוס. בחרו שם אחר.";
@@ -66,6 +68,7 @@ type Pkg = { name: string; duration: number; maxKids: string; price: string; inc
 type Account = { id: string; fullName: string; email: string; phone: string };
 
 export function JoinView({ account }: { account: Account | null }) {
+  const t = useT();
   const router = useRouter();
   const toast = useStore((s) => s.toast);
   const setSession = useStore((s) => s.setSession);
@@ -138,7 +141,7 @@ export function JoinView({ account }: { account: Account | null }) {
     return e;
   };
   const errs = tried ? errors() : {};
-  const err = (k: string) => (errs[k] ? <p id={`${k}-err`} className="text-[13px] font-semibold text-danger">{errs[k]}</p> : null);
+  const err = (k: string) => (errs[k] ? <p id={`${k}-err`} className="text-[13px] font-semibold text-danger">{t(errs[k])}</p> : null);
   const inv = (k: string) => (errs[k] ? { "aria-invalid": true, "aria-describedby": `${k}-err` } : {});
 
   const go = (i: number) => {
@@ -173,7 +176,7 @@ export function JoinView({ account }: { account: Account | null }) {
       setBiz((b) => ({ ...b, email: b.email || email, phone: b.phone || phone }));
       setVer((v) => ({ ...v, owner: v.owner || fullName }));
       setSession({ status: "signedIn", userId: data.user.id, name: fullName, email });
-      toast("החשבון נפתח. ממשיכים לפרטי העסק");
+      toast(t("החשבון נפתח. ממשיכים לפרטי העסק"));
       router.refresh();
       go(step + 1);
     } finally {
@@ -183,14 +186,14 @@ export function JoinView({ account }: { account: Account | null }) {
 
   const uploadDoc = async (docId: string, file: File | undefined) => {
     if (!file || !uid) return;
-    if (!(file.type === "application/pdf" || file.type.startsWith("image/"))) return toast("אפשר להעלות PDF או תמונה.", "danger");
-    if (file.size > DOC_MAX) return toast("הקובץ גדול מ־10MB.", "danger");
+    if (!(file.type === "application/pdf" || file.type.startsWith("image/"))) return toast(t("אפשר להעלות PDF או תמונה."), "danger");
+    if (file.size > DOC_MAX) return toast(t("הקובץ גדול מ־10MB."), "danger");
     setUploadingDoc(docId);
     const ext = (file.name.split(".").pop() || (file.type === "application/pdf" ? "pdf" : "jpg")).toLowerCase().replace(/[^a-z0-9]/g, "");
     const path = `${uid}/${randomName(docId, ext)}`;
     const { error } = await supabaseBrowser().storage.from(DOCS_BUCKET).upload(path, file, { contentType: file.type });
     setUploadingDoc(null);
-    if (error) return toast("העלאת המסמך נכשלה. נסו שוב.", "danger");
+    if (error) return toast(t("העלאת המסמך נכשלה. נסו שוב."), "danger");
     const prev = files[docId]?.path;
     setFiles((f) => ({ ...f, [docId]: { name: file.name, path } }));
     if (prev) void supabaseBrowser().storage.from(DOCS_BUCKET).remove([prev]);
@@ -241,7 +244,7 @@ export function JoinView({ account }: { account: Account | null }) {
         }
         setSession({ operator: { id: "", slug: res.data ?? "", status: "pending" } });
         setDone(true);
-        toast("הפרופיל נשלח לבדיקה");
+        toast(t("הפרופיל נשלח לבדיקה"));
         top.current?.scrollIntoView({ behavior: "smooth" });
       });
       return;
@@ -257,10 +260,13 @@ export function JoinView({ account }: { account: Account | null }) {
     <>
       <header className="border-b border-line bg-card">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Logo badge="למפעילים" />
+          <Logo badge={t("למפעילים")} />
+          <div className="flex items-center gap-1">
+            <LanguageMenu />
           <Link href="/info/contact" className="flex min-h-11 items-center px-2 text-[15px] font-semibold text-accent-ink hover:underline">
-            שאלות? דברו איתנו
+            {t("שאלות? דברו איתנו")}
           </Link>
+          </div>
         </div>
       </header>
       <main id="main" className="mx-auto max-w-6xl px-4 pt-8 pb-16 sm:px-6" ref={top}>
@@ -272,24 +278,24 @@ export function JoinView({ account }: { account: Account | null }) {
             ) : (
               <CircleCheckBig aria-hidden className="mx-auto size-14 text-success" strokeWidth={1.6} />
             )}
-            <h1 className="mt-4 text-[28px] font-extrabold tracking-tight">הפרופיל נשלח לבדיקה</h1>
+            <h1 className="mt-4 text-[28px] font-extrabold tracking-tight">{t("הפרופיל נשלח לבדיקה")}</h1>
             <p className="mt-2 text-[17px] leading-relaxed text-muted">
-              הצוות שלנו בודק את המסמכים, בדרך כלל תוך 2 ימי עסקים. נעדכן אתכם בוואטסאפ ברגע שהפרופיל של {biz.name || "העסק"} יעלה לאתר.
+              {t("הצוות שלנו בודק את המסמכים, בדרך כלל תוך 2 ימי עסקים. נעדכן אתכם בוואטסאפ ברגע שהפרופיל של {name} יעלה לאתר.", { name: biz.name || t("העסק") })}
             </p>
             <div className="mt-8 flex flex-col justify-center gap-2 sm:flex-row">
               <ButtonLink href="/" variant="secondary">
-                לאתר
+                {t("לאתר")}
               </ButtonLink>
-              <ButtonLink href="/operator">לאזור המפעילים</ButtonLink>
+              <ButtonLink href="/operator">{t("לאזור המפעילים")}</ButtonLink>
             </div>
           </div>
         ) : (
           <>
-            <h1 className="text-[28px] font-extrabold tracking-tight sm:text-[34px]">הצטרפות כמפעיל</h1>
-            <p className="mt-1.5 text-[15px] text-muted sm:text-base">בערך 15 דקות. אחרי בדיקה של הצוות הפרופיל שלכם עולה לאתר.</p>
+            <h1 className="text-[28px] font-extrabold tracking-tight sm:text-[34px]">{t("הצטרפות כמפעיל")}</h1>
+            <p className="mt-1.5 text-[15px] text-muted sm:text-base">{t("בערך 15 דקות. אחרי בדיקה של הצוות הפרופיל שלכם עולה לאתר.")}</p>
 
             <div className="mt-6 grid gap-5 lg:grid-cols-[280px_1fr] lg:items-start">
-              <Card as="aside" className="p-2 lg:sticky lg:top-6" aria-label="שלבי ההצטרפות">
+              <Card as="aside" className="p-2 lg:sticky lg:top-6" aria-label={t("שלבי ההצטרפות")}>
                 <ol className="no-scrollbar flex gap-1 overflow-x-auto lg:flex-col">
                   {ids.map((id, i) => {
                     const s = stepInfo[id];
@@ -308,11 +314,11 @@ export function JoinView({ account }: { account: Account | null }) {
                               state === "done" ? "bg-success text-white" : state === "current" ? "bg-accent text-white" : "bg-sunken text-muted",
                             )}
                           >
-                            {state === "done" ? <Check aria-label="הושלם" className="size-4" strokeWidth={3} /> : i + 1}
+                            {state === "done" ? <Check aria-label={t("הושלם")} className="size-4" strokeWidth={3} /> : i + 1}
                           </span>
                           <span className="hidden lg:block">
-                            <span className={cx("block text-[15px] font-bold", state === "current" && "text-accent-ink")}>{s.title}</span>
-                            <span className="block text-[13px] text-muted">{s.sub}</span>
+                            <span className={cx("block text-[15px] font-bold", state === "current" && "text-accent-ink")}>{t(s.title)}</span>
+                            <span className="block text-[13px] text-muted">{t(s.sub)}</span>
                           </span>
                         </button>
                       </li>
@@ -324,15 +330,15 @@ export function JoinView({ account }: { account: Account | null }) {
               <div className="flex flex-col gap-4">
                 <Card className="p-5 sm:p-6">
                   <p className="text-sm font-semibold text-accent-ink">
-                    שלב {step + 1} מתוך {ids.length}
+                    {t("שלב {n} מתוך {total}", { n: step + 1, total: ids.length })}
                   </p>
-                  <h2 className="mt-1 text-2xl font-extrabold">{stepInfo[cur].title}</h2>
+                  <h2 className="mt-1 text-2xl font-extrabold">{t(stepInfo[cur].title)}</h2>
 
                   {cur === "account" && (
                     <div className="mt-2">
-                      <p className="text-[15px] text-muted">חשבון עסקי חדש. איתו נכנסים לאזור המפעילים, מנהלים הזמנות ומקבלים תשלומים.</p>
+                      <p className="text-[15px] text-muted">{t("חשבון עסקי חדש. איתו נכנסים לאזור המפעילים, מנהלים הזמנות ומקבלים תשלומים.")}</p>
                       {!supabaseConfigured ? (
-                        <p className="mt-5 rounded-xl bg-warning-soft px-4 py-3 text-[15px] text-warning">ההרשמה תיפתח ברגע שמסד הנתונים יחובר.</p>
+                        <p className="mt-5 rounded-xl bg-warning-soft px-4 py-3 text-[15px] text-warning">{t("ההרשמה תיפתח ברגע שמסד הנתונים יחובר.")}</p>
                       ) : (
                         <form
                           noValidate
@@ -342,15 +348,15 @@ export function JoinView({ account }: { account: Account | null }) {
                           }}
                           className="mt-5 grid gap-4 sm:grid-cols-2"
                         >
-                          <Field label="שם מלא של בעל העסק" htmlFor="a-name">
+                          <Field label={t("שם מלא של בעל העסק")} htmlFor="a-name">
                             <Input id="a-name" autoComplete="name" value={acct.name} onChange={(e) => setAcct({ ...acct, name: e.target.value })} {...inv("a-name")} />
                             {err("a-name")}
                           </Field>
-                          <Field label="שם משתמש לכניסה" htmlFor="a-user" hint="באנגלית, למשל water.battle">
+                          <Field label={t("שם משתמש לכניסה")} htmlFor="a-user" hint={t("באנגלית, למשל water.battle")}>
                             <Input
                               id="a-user"
                               dir="ltr"
-                              className="text-end"
+                              className="rtl:text-end"
                               autoComplete="username"
                               autoCapitalize="none"
                               spellCheck={false}
@@ -360,16 +366,16 @@ export function JoinView({ account }: { account: Account | null }) {
                             />
                             {err("a-user")}
                           </Field>
-                          <Field label="אימייל" htmlFor="a-email">
-                            <Input id="a-email" type="email" dir="ltr" className="text-end" autoComplete="email" value={acct.email} onChange={(e) => setAcct({ ...acct, email: e.target.value })} {...inv("a-email")} />
+                          <Field label={t("אימייל")} htmlFor="a-email">
+                            <Input id="a-email" type="email" dir="ltr" className="rtl:text-end" autoComplete="email" value={acct.email} onChange={(e) => setAcct({ ...acct, email: e.target.value })} {...inv("a-email")} />
                             {err("a-email")}
                           </Field>
-                          <Field label="טלפון נייד" htmlFor="a-phone">
+                          <Field label={t("טלפון נייד")} htmlFor="a-phone">
                             <Input
                               id="a-phone"
                               type="tel"
                               dir="ltr"
-                              className="text-end"
+                              className="rtl:text-end"
                               autoComplete="tel"
                               placeholder="050-1234567"
                               value={acct.phone}
@@ -379,13 +385,13 @@ export function JoinView({ account }: { account: Account | null }) {
                             />
                             {err("a-phone")}
                           </Field>
-                          <Field label="סיסמה" htmlFor="a-password" hint="לפחות 8 תווים" className="sm:col-span-2">
+                          <Field label={t("סיסמה")} htmlFor="a-password" hint={t("לפחות 8 תווים")} className="sm:col-span-2">
                             <div className="relative sm:max-w-[calc(50%-0.5rem)]">
                               <Input
                                 id="a-password"
                                 type={showPw ? "text" : "password"}
                                 dir="ltr"
-                                className="pe-12 text-end"
+                                className="ltr:pe-12 rtl:ps-12 rtl:text-end"
                                 autoComplete="new-password"
                                 value={acct.password}
                                 onChange={(e) => setAcct({ ...acct, password: e.target.value })}
@@ -395,7 +401,7 @@ export function JoinView({ account }: { account: Account | null }) {
                                 type="button"
                                 onClick={() => setShowPw((v) => !v)}
                                 className="absolute inset-y-0 end-0 grid w-11 place-items-center rounded-xl text-muted hover:text-ink"
-                                aria-label={showPw ? "הסתרת הסיסמה" : "הצגת הסיסמה"}
+                                aria-label={t(showPw ? "הסתרת הסיסמה" : "הצגת הסיסמה")}
                                 aria-pressed={showPw}
                               >
                                 {showPw ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
@@ -405,27 +411,27 @@ export function JoinView({ account }: { account: Account | null }) {
                           </Field>
                           {acctError && (
                             <p role="alert" className="rounded-xl bg-danger-soft px-4 py-3 text-[15px] font-semibold text-danger sm:col-span-2">
-                              {acctError}
+                              {t(acctError)}
                             </p>
                           )}
                           <button type="submit" hidden aria-hidden tabIndex={-1} />
                           <p className="text-[13px] leading-relaxed text-muted sm:col-span-2">
-                            בפתיחת החשבון אתם מסכימים ל
+                            {t("בפתיחת החשבון אתם מסכימים ל")}
                             <Link href="/info/terms" target="_blank" className="font-semibold text-accent-ink hover:underline">
-                              תנאי השימוש
+                              {t("תנאי השימוש")}
                             </Link>{" "}
-                            ול
+                            {t("ול")}
                             <Link href="/info/privacy" target="_blank" className="font-semibold text-accent-ink hover:underline">
-                              מדיניות הפרטיות
+                              {t("מדיניות הפרטיות")}
                             </Link>
                             .
                           </p>
                         </form>
                       )}
                       <p className="mt-5 border-t border-line pt-4 text-[15px] text-muted">
-                        כבר יש לכם חשבון?{" "}
+                        {t("כבר יש לכם חשבון?")}{" "}
                         <Link href="/login?next=/operator/join" className="font-semibold text-accent-ink hover:underline">
-                          כניסה
+                          {t("כניסה")}
                         </Link>
                       </p>
                     </div>
@@ -433,12 +439,12 @@ export function JoinView({ account }: { account: Account | null }) {
 
                   {cur === "business" && (
                     <div className="mt-5 flex flex-col gap-4">
-                      <Field label="שם העסק" htmlFor="j-name">
-                        <Input id="j-name" value={biz.name} onChange={(e) => setBiz({ ...biz, name: e.target.value })} placeholder="למשל: Water Battle" {...inv("j-name")} />
+                      <Field label={t("שם העסק")} htmlFor="j-name">
+                        <Input id="j-name" value={biz.name} onChange={(e) => setBiz({ ...biz, name: e.target.value })} placeholder={t("למשל: Water Battle")} {...inv("j-name")} />
                         {err("j-name")}
                       </Field>
                       <fieldset>
-                        <legend className="mb-2 text-sm font-semibold">קטגוריה (עד 2)</legend>
+                        <legend className="mb-2 text-sm font-semibold">{t("קטגוריה (עד 2)")}</legend>
                         <div id="j-cats" tabIndex={-1} className="flex flex-wrap gap-2">
                           {categories.map((c) => {
                             const on = biz.cats.includes(c.id);
@@ -451,27 +457,27 @@ export function JoinView({ account }: { account: Account | null }) {
                                 onClick={() => setBiz({ ...biz, cats: on ? biz.cats.filter((x) => x !== c.id) : [...biz.cats, c.id] })}
                                 className={cx("min-h-10 rounded-full border px-3.5 text-sm font-medium disabled:opacity-40", on ? "border-accent bg-accent-soft font-semibold text-accent-ink" : "border-line-strong hover:bg-sunken")}
                               >
-                                {c.name}
+                                {t(c.name)}
                               </button>
                             );
                           })}
                         </div>
                         {err("j-cats")}
                       </fieldset>
-                      <Field label="תיאור קצר" htmlFor="j-about" hint="2–3 משפטים: מה עושים, למי זה מתאים ומה מיוחד">
+                      <Field label={t("תיאור קצר")} htmlFor="j-about" hint={t("2–3 משפטים: מה עושים, למי זה מתאים ומה מיוחד")}>
                         <Textarea id="j-about" value={biz.about} onChange={(e) => setBiz({ ...biz, about: e.target.value })} />
                       </Field>
                       <div className="grid gap-4 sm:grid-cols-2">
-                        <Field label="אימייל של העסק" htmlFor="j-email" hint="לעדכונים על הזמנות וחשבוניות">
-                          <Input id="j-email" type="email" dir="ltr" className="text-end" autoComplete="email" value={biz.email} onChange={(e) => setBiz({ ...biz, email: e.target.value })} {...inv("j-email")} />
+                        <Field label={t("אימייל של העסק")} htmlFor="j-email" hint={t("לעדכונים על הזמנות וחשבוניות")}>
+                          <Input id="j-email" type="email" dir="ltr" className="rtl:text-end" autoComplete="email" value={biz.email} onChange={(e) => setBiz({ ...biz, email: e.target.value })} {...inv("j-email")} />
                           {err("j-email")}
                         </Field>
-                        <Field label="טלפון נייד לבקשות הזמנה" htmlFor="j-phone" hint="נשלח אליו התראות בוואטסאפ">
+                        <Field label={t("טלפון נייד לבקשות הזמנה")} htmlFor="j-phone" hint={t("נשלח אליו התראות בוואטסאפ")}>
                           <Input
                             id="j-phone"
                             type="tel"
                             dir="ltr"
-                            className="text-end"
+                            className="rtl:text-end"
                             autoComplete="tel"
                             placeholder="050-1234567"
                             value={biz.phone}
@@ -487,7 +493,7 @@ export function JoinView({ account }: { account: Account | null }) {
 
                   {cur === "photos" && (
                     <div className="mt-2">
-                      <p className="mb-5 text-[15px] text-muted">תמונות טובות הן הדבר הראשון שהורים רואים. העלו תמונות אמיתיות מהפעלות, באור טוב.</p>
+                      <p className="mb-5 text-[15px] text-muted">{t("תמונות טובות הן הדבר הראשון שהורים רואים. העלו תמונות אמיתיות מהפעלות, באור טוב.")}</p>
                       {uid ? (
                         <PhotoManager
                           uid={uid}
@@ -500,7 +506,7 @@ export function JoinView({ account }: { account: Account | null }) {
                           error={err("j-photos")}
                         />
                       ) : (
-                        <p className="rounded-xl bg-warning-soft px-4 py-3 text-[15px] text-warning">כדי להעלות תמונות צריך להיות מחוברים.</p>
+                        <p className="rounded-xl bg-warning-soft px-4 py-3 text-[15px] text-warning">{t("כדי להעלות תמונות צריך להיות מחוברים.")}</p>
                       )}
                     </div>
                   )}
@@ -508,7 +514,7 @@ export function JoinView({ account }: { account: Account | null }) {
                   {cur === "verify" && (
                     <div className="mt-5 flex flex-col gap-5">
                       <fieldset>
-                        <legend className="mb-2 text-sm font-semibold">סוג העסק</legend>
+                        <legend className="mb-2 text-sm font-semibold">{t("סוג העסק")}</legend>
                         <div className="flex flex-wrap gap-2">
                           {[
                             ["exempt", "עוסק פטור"],
@@ -517,21 +523,21 @@ export function JoinView({ account }: { account: Account | null }) {
                             ["nonprofit", "עמותה"],
                           ].map(([v, l]) => (
                             <ChoiceTile key={v} name="biztype" value={v} checked={ver.type === v} onSelect={() => setVer({ ...ver, type: v })}>
-                              {l}
+                              {t(l)}
                             </ChoiceTile>
                           ))}
                         </div>
                       </fieldset>
                       <div className="grid gap-4 sm:grid-cols-3">
-                        <Field label="שם העסק כפי שיופיע באתר" htmlFor="j-display">
+                        <Field label={t("שם העסק כפי שיופיע באתר")} htmlFor="j-display">
                           <Input id="j-display" value={ver.displayName || biz.name} onChange={(e) => setVer({ ...ver, displayName: e.target.value })} {...inv("j-display")} />
                           {err("j-display")}
                         </Field>
-                        <Field label="מספר עוסק או ח.פ." htmlFor="j-tax">
+                        <Field label={t("מספר עוסק או ח.פ.")} htmlFor="j-tax">
                           <Input id="j-tax" inputMode="numeric" value={ver.taxId} onChange={(e) => setVer({ ...ver, taxId: e.target.value.replace(/\D/g, "").slice(0, 9) })} {...inv("j-tax")} />
                           {err("j-tax")}
                         </Field>
-                        <Field label="שם בעל העסק" htmlFor="j-owner">
+                        <Field label={t("שם בעל העסק")} htmlFor="j-owner">
                           <Input id="j-owner" autoComplete="name" value={ver.owner} onChange={(e) => setVer({ ...ver, owner: e.target.value })} {...inv("j-owner")} />
                           {err("j-owner")}
                         </Field>
@@ -542,7 +548,7 @@ export function JoinView({ account }: { account: Account | null }) {
                   {cur === "area" && (
                     <div className="mt-5 flex flex-col gap-5">
                       <fieldset>
-                        <legend className="mb-2 text-sm font-semibold">לאן אתם מגיעים</legend>
+                        <legend className="mb-2 text-sm font-semibold">{t("לאן אתם מגיעים")}</legend>
                         <div id="j-regions" tabIndex={-1} className="flex flex-wrap gap-2">
                           {regions.map((r) => {
                             const on = area.regions.includes(r);
@@ -554,7 +560,7 @@ export function JoinView({ account }: { account: Account | null }) {
                                 onClick={() => setArea({ ...area, regions: on ? area.regions.filter((x) => x !== r) : [...area.regions, r] })}
                                 className={cx("min-h-10 rounded-full border px-3.5 text-sm font-medium", on ? "border-accent bg-accent-soft font-semibold text-accent-ink" : "border-line-strong hover:bg-sunken")}
                               >
-                                {r}
+                                {t(r)}
                               </button>
                             );
                           })}
@@ -562,20 +568,20 @@ export function JoinView({ account }: { account: Account | null }) {
                         {err("j-regions")}
                       </fieldset>
                       <div className="grid max-w-sm grid-cols-2 gap-3">
-                        <Field label="מגיל" htmlFor="j-age">
+                        <Field label={t("מגיל")} htmlFor="j-age">
                           <Input id="j-age" inputMode="numeric" value={area.ageMin} onChange={(e) => setArea({ ...area, ageMin: e.target.value.replace(/\D/g, "") })} {...inv("j-age")} />
                         </Field>
-                        <Field label="עד גיל" htmlFor="j-age-max">
+                        <Field label={t("עד גיל")} htmlFor="j-age-max">
                           <Input id="j-age-max" inputMode="numeric" value={area.ageMax} onChange={(e) => setArea({ ...area, ageMax: e.target.value.replace(/\D/g, "") })} />
                         </Field>
                         <div className="col-span-2">{err("j-age")}</div>
                       </div>
                       <fieldset>
-                        <legend className="mb-1 text-sm font-semibold">איפה אפשר להפעיל</legend>
+                        <legend className="mb-1 text-sm font-semibold">{t("איפה אפשר להפעיל")}</legend>
                         {locationTypes.map((l) => (
                           <Checkbox
                             key={l.id}
-                            label={l.label}
+                            label={t(l.label)}
                             checked={area.locs.includes(l.id)}
                             onChange={() => setArea({ ...area, locs: area.locs.includes(l.id) ? area.locs.filter((x) => x !== l.id) : [...area.locs, l.id] })}
                           />
@@ -589,82 +595,84 @@ export function JoinView({ account }: { account: Account | null }) {
                       {pkgs.map((p, i) => (
                         <div key={i} className="rounded-2xl bg-sunken p-4">
                           <div className="flex items-center justify-between">
-                            <h3 className="font-bold">חבילה {i + 1}</h3>
+                            <h3 className="font-bold">{t("חבילה {n}", { n: i + 1 })}</h3>
                             {pkgs.length > 1 && (
-                              <button type="button" onClick={() => setPkgs(pkgs.filter((_, j) => j !== i))} className="grid size-11 place-items-center rounded-lg text-muted hover:bg-card hover:text-danger" aria-label={`מחיקת חבילה ${i + 1}`}>
+                              <button type="button" onClick={() => setPkgs(pkgs.filter((_, j) => j !== i))} className="grid size-11 place-items-center rounded-lg text-muted hover:bg-card hover:text-danger" aria-label={t("מחיקת חבילה {n}", { n: i + 1 })}>
                                 <Trash2 className="size-4" />
                               </button>
                             )}
                           </div>
                           <div className="mt-2 grid grid-cols-2 gap-3 md:grid-cols-4">
-                            <Field label="שם" htmlFor={`j-pkg-${i}-name`} className="col-span-2 md:col-span-1">
-                              <Input id={`j-pkg-${i}-name`} value={p.name} placeholder="מסיבת מים" onChange={(e) => setPkgs(pkgs.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} {...inv(`j-pkg-${i}-name`)} />
+                            <Field label={t("שם")} htmlFor={`j-pkg-${i}-name`} className="col-span-2 md:col-span-1">
+                              <Input id={`j-pkg-${i}-name`} value={p.name} placeholder={t("מסיבת מים")} onChange={(e) => setPkgs(pkgs.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} {...inv(`j-pkg-${i}-name`)} />
                               {err(`j-pkg-${i}-name`)}
                             </Field>
-                            <Field label="משך" htmlFor={`j-pkg-${i}-dur`}>
+                            <Field label={t("משך")} htmlFor={`j-pkg-${i}-dur`}>
                               <Select id={`j-pkg-${i}-dur`} value={p.duration} onChange={(e) => setPkgs(pkgs.map((x, j) => (j === i ? { ...x, duration: Number(e.target.value) } : x)))}>
                                 {[45, 60, 90, 120, 180].map((m) => (
                                   <option key={m} value={m}>
-                                    {durationText(m)}
+                                    {t.duration(m)}
                                   </option>
                                 ))}
                               </Select>
                             </Field>
-                            <Field label="עד כמה ילדים" htmlFor={`j-pkg-${i}-kids`}>
-                              <Input id={`j-pkg-${i}-kids`} inputMode="numeric" placeholder="ללא הגבלה" value={p.maxKids} onChange={(e) => setPkgs(pkgs.map((x, j) => (j === i ? { ...x, maxKids: e.target.value.replace(/\D/g, "") } : x)))} />
+                            <Field label={t("עד כמה ילדים")} htmlFor={`j-pkg-${i}-kids`}>
+                              <Input id={`j-pkg-${i}-kids`} inputMode="numeric" placeholder={t("ללא הגבלה")} value={p.maxKids} onChange={(e) => setPkgs(pkgs.map((x, j) => (j === i ? { ...x, maxKids: e.target.value.replace(/\D/g, "") } : x)))} />
                             </Field>
-                            <Field label="מחיר כולל מע״מ" htmlFor={`j-pkg-${i}-price`}>
+                            <Field label={t("מחיר כולל מע״מ")} htmlFor={`j-pkg-${i}-price`}>
                               <Input id={`j-pkg-${i}-price`} inputMode="numeric" placeholder="₪" value={p.price} onChange={(e) => setPkgs(pkgs.map((x, j) => (j === i ? { ...x, price: e.target.value.replace(/\D/g, "") } : x)))} {...inv(`j-pkg-${i}-price`)} />
                               {err(`j-pkg-${i}-price`)}
                             </Field>
-                            <Field label="מה כלול" htmlFor={`j-pkg-${i}-inc`} className="col-span-2 md:col-span-4">
-                              <Input id={`j-pkg-${i}-inc`} value={p.includes} placeholder="ציוד, מדריכים, פרס לחתן השמחה" onChange={(e) => setPkgs(pkgs.map((x, j) => (j === i ? { ...x, includes: e.target.value } : x)))} />
+                            <Field label={t("מה כלול")} htmlFor={`j-pkg-${i}-inc`} className="col-span-2 md:col-span-4">
+                              <Input id={`j-pkg-${i}-inc`} value={p.includes} placeholder={t("ציוד, מדריכים, פרס לחתן השמחה")} onChange={(e) => setPkgs(pkgs.map((x, j) => (j === i ? { ...x, includes: e.target.value } : x)))} />
                             </Field>
                           </div>
                         </div>
                       ))}
                       <Button variant="secondary" className="self-start" onClick={() => setPkgs([...pkgs, { name: "", duration: 90, maxKids: "", price: "", includes: "" }])}>
                         <Plus aria-hidden className="size-4" />
-                        הוספת חבילה
+                        {t("הוספת חבילה")}
                       </Button>
                     </div>
                   )}
 
                   {cur === "bank" && (
                     <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                      <Field label="בנק" htmlFor="j-bank">
+                      <Field label={t("בנק")} htmlFor="j-bank">
                         <Select id="j-bank" value={bank.bank} onChange={(e) => setBank({ ...bank, bank: e.target.value })} {...inv("j-bank")}>
-                          <option value="">בחירה</option>
+                          <option value="">{t("בחירה")}</option>
                           {["הפועלים (12)", "לאומי (10)", "דיסקונט (11)", "מזרחי טפחות (20)", "הבינלאומי (31)", "ירושלים (54)", "וואן זירו (18)"].map((b) => (
-                            <option key={b}>{b}</option>
+                            <option key={b} value={b}>
+                              {t(b)}
+                            </option>
                           ))}
                         </Select>
                         {err("j-bank")}
                       </Field>
-                      <Field label="סניף" htmlFor="j-branch">
+                      <Field label={t("סניף")} htmlFor="j-branch">
                         <Input id="j-branch" inputMode="numeric" value={bank.branch} onChange={(e) => setBank({ ...bank, branch: e.target.value.replace(/\D/g, "").slice(0, 3) })} {...inv("j-branch")} />
                         {err("j-branch")}
                       </Field>
-                      <Field label="מספר חשבון" htmlFor="j-account">
+                      <Field label={t("מספר חשבון")} htmlFor="j-account">
                         <Input id="j-account" inputMode="numeric" value={bank.account} onChange={(e) => setBank({ ...bank, account: e.target.value.replace(/\D/g, "").slice(0, 9) })} {...inv("j-account")} />
                         {err("j-account")}
                       </Field>
-                      <Field label="שם בעל החשבון" htmlFor="j-holder">
+                      <Field label={t("שם בעל החשבון")} htmlFor="j-holder">
                         <Input id="j-holder" value={bank.holder} onChange={(e) => setBank({ ...bank, holder: e.target.value })} {...inv("j-holder")} />
                         {err("j-holder")}
                       </Field>
-                      <p className="text-[13px] text-muted sm:col-span-2">ההעברות מתבצעות פעם בחודש, ב־10 לחודש, על הזמנות שהושלמו. ספק הסליקה יאמת את החשבון בהעברת בדיקה של 1 ₪.</p>
+                      <p className="text-[13px] text-muted sm:col-span-2">{t("ההעברות מתבצעות פעם בחודש, ב־10 לחודש, על הזמנות שהושלמו. ספק הסליקה יאמת את החשבון בהעברת בדיקה של 1 ₪.")}</p>
                     </div>
                   )}
 
-                  {cur === "plan" && <p className="mt-2 text-[15px] text-muted">אפשר לעבור מסלול בכל זמן. רוב המפעילים מתחילים בבסיסי.</p>}
+                  {cur === "plan" && <p className="mt-2 text-[15px] text-muted">{t("אפשר לעבור מסלול בכל זמן. רוב המפעילים מתחילים בבסיסי.")}</p>}
                 </Card>
 
                 {cur === "verify" && (
                   <>
                     <Card className="p-5 sm:p-6">
-                      <h2 className="text-lg font-bold">מסמכים</h2>
-                      <p className="text-sm text-muted">PDF או תמונה, עד 10MB. הקבצים נשמרים באופן פרטי, ורק צוות האימות יכול לראות אותם.</p>
+                      <h2 className="text-lg font-bold">{t("מסמכים")}</h2>
+                      <p className="text-sm text-muted">{t("PDF או תמונה, עד 10MB. הקבצים נשמרים באופן פרטי, ורק צוות האימות יכול לראות אותם.")}</p>
                       <ul className="mt-3 divide-y divide-line">
                         {docs.map((d) => (
                           <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
@@ -674,9 +682,9 @@ export function JoinView({ account }: { account: Account | null }) {
                               </span>
                               <div>
                                 <p className="font-bold">
-                                  {d.title} <span className={cx("text-[13px] font-semibold", d.required ? "text-danger" : "text-muted")}>· {d.required ? "חובה" : "לפי הקטגוריה"}</span>
+                                  {t(d.title)} <span className={cx("text-[13px] font-semibold", d.required ? "text-danger" : "text-muted")}>· {t(d.required ? "חובה" : "לפי הקטגוריה")}</span>
                                 </p>
-                                <p className="text-[13px] text-muted">{d.sub}</p>
+                                <p className="text-[13px] text-muted">{t(d.sub)}</p>
                                 {err(`j-doc-${d.id}`)}
                               </div>
                             </div>
@@ -694,7 +702,7 @@ export function JoinView({ account }: { account: Account | null }) {
                                 )}
                               >
                                 {uploadingDoc === d.id && <Loader2 aria-hidden className="size-4 animate-spin" />}
-                                {uploadingDoc === d.id ? "מעלים…" : files[d.id] ? "החלפה" : "העלאת קובץ"}
+                                {t(uploadingDoc === d.id ? "מעלים…" : files[d.id] ? "החלפה" : "העלאת קובץ")}
                                 <input
                                   id={`j-doc-${d.id}`}
                                   type="file"
@@ -713,21 +721,21 @@ export function JoinView({ account }: { account: Account | null }) {
                       </ul>
                     </Card>
                     <Card className="p-5 sm:p-6">
-                      <h2 className="text-lg font-bold">התחייבויות</h2>
+                      <h2 className="text-lg font-bold">{t("התחייבויות")}</h2>
                       <div id="j-commit" tabIndex={-1} className="mt-2">
                         {commitments.map((c, i) => (
-                          <Checkbox key={c} label={c} checked={commits[i]} onChange={() => setCommits(commits.map((v, j) => (j === i ? !v : v)))} />
+                          <Checkbox key={c} label={t(c)} checked={commits[i]} onChange={() => setCommits(commits.map((v, j) => (j === i ? !v : v)))} />
                         ))}
                         <Checkbox
                           checked={commits[3]}
                           onChange={() => setCommits(commits.map((v, j) => (j === 3 ? !v : v)))}
                           label={
                             <>
-                              קראתי ואני מסכים/ה ל
+                              {t("קראתי ואני מסכים/ה ל")}
                               <Link href="/info/terms" target="_blank" className="font-semibold text-accent-ink hover:underline">
-                                תנאי השימוש למפעילים
+                                {t("תנאי השימוש למפעילים")}
                               </Link>{" "}
-                              ולחלוקת האחריות בין המפעיל לפלטפורמה.
+                              {t("ולחלוקת האחריות בין המפעיל לפלטפורמה.")}
                             </>
                           }
                         />
@@ -740,13 +748,13 @@ export function JoinView({ account }: { account: Account | null }) {
                 {(cur === "verify" || cur === "plan") && (
                   <section id="plans" aria-labelledby="plans-title" className="scroll-mt-6">
                     <h2 id="plans-title" className="text-lg font-bold">
-                      המסלולים {cur === "verify" && <span className="text-sm font-normal text-muted">(בוחרים בשלב {ids.length})</span>}
+                      {t("המסלולים")} {cur === "verify" && <span className="text-sm font-normal text-muted">({t("בוחרים בשלב {n}", { n: ids.length })})</span>}
                     </h2>
-                    <div role="radiogroup" aria-label="מסלול" className="mt-3 grid gap-3 md:grid-cols-2">
+                    <div role="radiogroup" aria-label={t("מסלול")} className="mt-3 grid gap-3 md:grid-cols-2">
                       {(
                         [
-                          ["basic", "בסיסי", "חינם", "עמלה של 10% רק על הזמנה שהושלמה", ["פרופיל עסקי וחבילות", "בקשות הזמנה ואישור", "יומן זמינות", "תשלומים והעברות"]],
-                          ["pro", "מתקדם", "99 ₪ לחודש", "כל מה שבבסיסי, ועוד", ["נתונים עסקיים ודוחות", "חשיפה מוגברת בקטגוריה", "ניהול לקוחות ותזכורות", "תגובות מהירות מוכנות"]],
+                          ["basic", "בסיסי", t("חינם"), t("עמלה של 10% רק על הזמנה שהושלמה"), ["פרופיל עסקי וחבילות", "בקשות הזמנה ואישור", "יומן זמינות", "תשלומים והעברות"]],
+                          ["pro", "מתקדם", t("{amount} לחודש", { amount: t.money(99) }), t("כל מה שבבסיסי, ועוד"), ["נתונים עסקיים ודוחות", "חשיפה מוגברת בקטגוריה", "ניהול לקוחות ותזכורות", "תגובות מהירות מוכנות"]],
                         ] as const
                       ).map(([k, name, price, sub, list]) => {
                         const on = plan === k;
@@ -760,12 +768,12 @@ export function JoinView({ account }: { account: Account | null }) {
                             onClick={() => setPlan(k)}
                             className={cx("rounded-2xl border bg-card p-5 text-start disabled:cursor-default", on ? "border-accent ring-1 ring-accent" : "border-line")}
                           >
-                            <span className="block text-lg font-bold">{name}</span>
+                            <span className="block text-lg font-bold">{t(name)}</span>
                             <span className="mt-1 block text-[28px] font-extrabold">{price}</span>
                             <span className="text-sm text-muted">{sub}</span>
                             <ul className="mt-3 flex list-disc flex-col gap-1 ps-5 text-[15px] marker:text-subtle">
                               {list.map((l) => (
-                                <li key={l}>{l}</li>
+                                <li key={l}>{t(l)}</li>
                               ))}
                             </ul>
                           </button>
@@ -784,11 +792,11 @@ export function JoinView({ account }: { account: Account | null }) {
                       setStep(step - 1);
                     }}
                   >
-                    חזרה
+                    {t("חזרה")}
                   </Button>
                   <Button size="lg" onClick={next} disabled={busy || (cur === "account" && !supabaseConfigured)}>
                     {(creating || submitting) && <Loader2 aria-hidden className="size-5 animate-spin" />}
-                    {submitting ? "שולחים…" : creating ? "פותחים חשבון…" : cur === "account" ? "פתיחת חשבון והמשך" : step === ids.length - 1 ? "שליחה לבדיקה" : "שמירה והמשך"}
+                    {t(submitting ? "שולחים…" : creating ? "פותחים חשבון…" : cur === "account" ? "פתיחת חשבון והמשך" : step === ids.length - 1 ? "שליחה לבדיקה" : "שמירה והמשך")}
                   </Button>
                 </div>
               </div>
